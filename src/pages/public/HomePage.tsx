@@ -29,18 +29,18 @@ const rotatingMessages = [
 const principles = [
   {
     index: "01",
-    title: "Technology with intent",
-    body: "We build with modern tools, but we start with the problem. Every project here exists because someone needed it.",
+    title: "Built to solve",
+    body: "We start with a question or a problem and build something to address it.",
   },
   {
     index: "02",
-    title: "Creativity as a discipline",
-    body: "Design is not decoration. It is research, structure, editing, and the patience to make something feel right.",
+    title: "Beyond aesthetics",
+    body: "We design for how people use things, not just how they look.",
   },
   {
     index: "03",
-    title: "Learning in public",
-    body: "Portfolios make the process visible — the drafts, the wrong turns, and the work that finally ships.",
+    title: "Made through iteration",
+    body: "We test, rethink, and revise as we learn what works.",
   },
 ];
 
@@ -188,12 +188,12 @@ function FeaturedProjects() {
         eyebrow="Selected work"
         title={
           <>
-            Built by the
+            From ideas
             <br />
-            <span className="serif-accent text-electric">generation.</span>
+            <span className="serif-accent text-electric">to projects.</span>
           </>
         }
-        description="Different students, different disciplines, one row of work worth opening."
+        description="Student projects shaped by curiosity, creativity, and collaboration."
         action={
           <Link
             to="/projects"
@@ -299,15 +299,14 @@ function FeaturedStudents() {
                 The talent
               </p>
               <h2 className="display-lg text-ink">
-                The people
+                The minds
                 <br />
                 behind the
                 <br />
                 <span className="serif-accent text-electric">pixels.</span>
               </h2>
               <p className="mt-5 max-w-sm text-[0.95rem] leading-relaxed text-ink-soft">
-                Designers, developers, network engineers, and storytellers. Each portfolio is
-                theirs — a different voice, a different way of building.
+                Every portfolio tells a different story: what we’re learning, how we work, and how we bring ideas to life.
               </p>
               <Link
                 to="/students"
@@ -393,9 +392,7 @@ function GenerationOverview() {
   One vision.
 </h2>
             <p className="mt-6 max-w-md text-[0.95rem] leading-relaxed text-canvas/55">
-              We are the 8th generation of SIJA at SMK Negeri 9 Bekasi — a study programme
-              where software, networks, data, and design meet. This platform is our shared
-              front door.
+              We’re the 8th generation of SIJA at SMK Negeri 9 Bekasi. We bring different interests in software, networks, data, and design to the work we build together.
             </p>
             <Link
               to="/about"
@@ -444,26 +441,21 @@ function AboutGeneration() {
           <p className="label mb-6 flex items-center gap-3 text-ink-faint">
             <span className="text-electric">04</span>
             <span className="h-px w-8 bg-ink/20" />
-            About our generation
+            Where ideas take shape
           </p>
           <h2 className="display-lg text-ink">
-            We are learning
+            Still learning.
             <br />
-            in public, and
+            Always creating.
             <br />
-            <span className="serif-accent text-electric">building</span> for real.
+            <span className="serif-accent text-electric">Building</span> together.
           </h2>
           <div className="mt-7 max-w-xl space-y-4 text-[0.95rem] leading-relaxed text-ink-soft">
             <p>
-              SIJA — Sistem Informasi Jaringan &amp; Aplikasi — is a study programme for
-              students who want to understand how digital systems are designed, built, and
-              connected. Our work moves between frontend code, network rooms, database
-              schemas, and the occasional film set.
+              Through SIJA (Sistem Informasi Jaringan &amp; Aplikasi), we explore how software, networks, data, and design work together.
             </p>
             <p>
-              This platform is not a list of grades. It is a living directory of what our
-              generation can do: the products we shipped, the interfaces we argued about, and
-              the collaborations that made each project better.
+              Our projects show what we’re trying, what we’re improving, and what we want to build next.
             </p>
           </div>
           <LinkButton to="/about" variant="outline" className="mt-8" iconRight={<ArrowUpRight size={15} />}>
@@ -530,16 +522,15 @@ function ClosingCTA() {
           <div className="relative flex flex-col justify-between gap-10 lg:flex-row lg:items-end">
             <div>
               <p className="font-mono text-[0.625rem] uppercase tracking-[0.2em] text-white/65">
-                Open to collaboration
+                Beyond the portfolio
               </p>
               <h2 className="mt-4 max-w-2xl text-[clamp(2.2rem,5vw,4.5rem)] font-bold leading-[0.95] tracking-[-0.045em]">
-                Looking for your next
+                Got an idea?
                 <br />
-                <span className="font-serif font-normal italic">collaborator?</span>
+                <span className="font-serif font-normal italic">Let’s build it.</span>
               </h2>
               <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/70">
-                Recruiters, companies, and curious visitors — explore the directory, read the
-                work, and reach the students directly.
+                Meet our students, explore their work, and get in touch if you’d like to build something together.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
@@ -580,19 +571,19 @@ export function HomePage() {
             <div className="lg:col-span-8 lg:pr-6">
               <HeroCopy />
               <h1 className="display-xl mt-6 text-ink">
-                <span className="block animate-fade-up">A Generation</span>
+                <span className="block animate-fade-up">The faces</span>
                 <span className="block animate-fade-up [animation-delay:80ms]">
-                  Of <span className="serif-accent text-electric">Digital</span>
+                  of a <span className="serif-accent text-electric">digital</span>
                 </span>
                 <span className="block animate-fade-up [animation-delay:160ms]">
-                  Creators
+                  tomorrow.
                   <span className="ml-3 inline-block size-3 bg-signal align-middle sm:size-4" />
                 </span>
               </h1>
 
               <div className="mt-9 grid gap-8 border-t border-line pt-6 sm:grid-cols-[1.25fr_1fr] sm:items-end">
                 <p className="max-w-md text-[0.95rem] leading-relaxed text-ink-soft">
-                  Explore our projects, discover our talents, and see what we can build.
+                  Explore our projects, meet the people behind them, and see what we’re building.
                 </p>
                 <div className="flex flex-wrap gap-3 sm:justify-end">
                   <Link
