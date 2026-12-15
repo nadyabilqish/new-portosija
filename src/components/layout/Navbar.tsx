@@ -9,6 +9,8 @@ import { cn } from "../../utils/format";
 import { Avatar } from "../common/Avatar";
 import { BrandMark } from "../common/Logo";
 import { SearchDialog } from "./SearchDialog";
+import websiteLogo from "../../assets/logowebportfolio.png";
+import { useT } from "../../i18n";
 
 interface PillRect {
   left: number;
@@ -22,6 +24,26 @@ function isItemActive(item: NavItem, pathname: string): boolean {
 }
 
 export function Navbar() {
+  const { t, language, setLanguage } = useT();
+
+const navLabels: Record<string, string> = {
+  "/": t("nav.home"),
+  "/students": t("nav.studentsShort"),
+  "/projects": t("nav.projectsShort"),
+  "/leaderboard": t("nav.leaderboard"),
+  "/about": t("nav.aboutShort"),
+};
+
+const languageButton = (
+  <button
+    type="button"
+    onClick={() => setLanguage(language === "en" ? "id" : "en")}
+    aria-label={t("nav.languageSwitch")}
+    className="min-h-11 shrink-0 rounded-lg border border-line bg-canvas px-3 text-xs font-bold text-ink"
+  >
+    {language === "en" ? "EN" : "ID"}
+  </button>
+);
   const [compact, setCompact] = useState(false);
   const [dockHidden, setDockHidden] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -204,8 +226,10 @@ export function Navbar() {
       <header className="pointer-events-none fixed inset-x-0 top-3 z-50 hidden justify-center px-4 lg:flex">
         <div className="pointer-events-auto flex h-14 items-center gap-2 rounded-xl border border-line bg-paper/95 px-2 shadow-[0_12px_38px_rgba(11,16,38,0.10)] backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-1">
-            <BrandMark />
-            <span className="text-sm font-bold tracking-[-0.02em] text-ink">SIJA Nine</span>
+          <img src={websiteLogo} alt="" className="size-8 shrink-0 object-contain" />
+          <span className="whitespace-nowrap text-sm font-bold tracking-[-0.02em] text-ink">
+           SIJA<sup className="ml-0.5 text-[0.65em] font-extrabold leading-none">8th</sup>
+          </span>
           </Link>
 
           <span
@@ -250,8 +274,8 @@ export function Navbar() {
                   )
                 }
               >
-                {item.label}
-              </NavLink>
+                  {navLabels[item.to] ?? item.label}
+                </NavLink>
             ))}
           </nav>
 
@@ -276,7 +300,7 @@ export function Navbar() {
               Search students, projects…
             </span>
           </button>
-
+          {languageButton}
           {loginControl}
         </div>
       </header>

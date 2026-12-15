@@ -273,10 +273,10 @@ export function AboutPage() {
             <Reveal delay={80} className="lg:col-span-6">
               <div className="border-t border-white/15">
                 {[
-                  ["2023", "A new cohort enters SIJA", "First lines of code, first network cables, first critique sessions."],
-                  ["2024", "Skills become projects", "Class assignments turn into real products, teams, and public showcases."],
-                  ["2025", "Work leaves the classroom", "Pilots, competitions, films, and platforms used by real people."],
-                  ["2026", "A generation goes public", "Portfolios published, collaboration opened, and the next chapter starts."],
+                 ["01", "Learn the basics", "Our first steps in coding, networking, and design."],
+                 ["02", "Try things out", "Small experiments help us figure out what we like building."],
+                 ["03", "Build together", "We turn classroom ideas into projects with our classmates."],
+                 ["04", "Share our progress", "This portfolio is where we show what we’re making and learning."],
                 ].map(([year, title, body]) => (
                   <div
                     key={year}
@@ -335,7 +335,35 @@ export function AboutPage() {
           ))}
         </div>
       </section>
+       <section className="border-t border-line" aria-labelledby="web-team-heading">
+  <div className="container-wide py-16 sm:py-20">
+    <p className="label text-electric">The web team</p>
+    <h2 id="web-team-heading" className="mt-4 display-md text-ink">
+      The people behind SIJA Nine.
+    </h2>
 
+    <ul className="mt-8 max-w-3xl divide-y divide-line border-y border-line">
+      {[
+        { name: "Nama Anggota 1", className: "X SIJA 1", username: "username-anggota-1" },
+        { name: "Nama Anggota 2", className: "X SIJA 1", username: "username-anggota-2" },
+      ].map((member) => (
+        <li key={member.username} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+          <div>
+            <p className="font-semibold text-ink">{member.name}</p>
+            <p className="mt-1 text-xs text-ink-faint">{member.className}</p>
+          </div>
+          <Link
+            to={`/u/${member.username}`}
+            aria-label={`View ${member.name}'s portfolio`}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-electric hover:underline"
+          >
+            View portfolio <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
       <section className="border-t border-line bg-paper">
         <div className="container-wide grid gap-10 py-16 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">

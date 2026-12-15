@@ -176,6 +176,45 @@ export function AdminFeaturedPage() {
         </div>
       </div>
 
+      {tab === "students" && (featuredStudents?.length ?? 0) > 0 && (
+  <Panel title="Spotlight order">
+    <ol className="space-y-2">
+      {featuredStudents?.map((student, index) => (
+        <li key={student.id} className="flex flex-wrap items-center gap-2">
+          <span>{index + 1}. {student.name}</span>
+          {([-1, 1] as const).map((direction) => (
+            <Button
+              key={direction}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`${direction === -1 ? "Move up" : "Move down"} ${student.name}`}
+              disabled={busyId !== null || index + direction < 0 || index + direction >= featuredStudents.length}
+              onClick={async () => {
+                setBusyId(student.id);
+                try {
+                  await studentsApi.moveFeatured(student.id, direction);
+                  reloadFeaturedStudents();
+                } catch (error) {
+                  toast({
+                    title: "Could not change spotlight order",
+                    message: error instanceof Error ? error.message : "Please try again.",
+                    tone: "error",
+                  });
+                } finally {
+                  setBusyId(null);
+                }
+              }}
+            >
+              {direction === -1 ? "↑" : "↓"}
+            </Button>
+          ))}
+        </li>
+      ))}
+    </ol>
+  </Panel>
+)}
+
       {tab === "projects" ? (
         <Panel padded={false} title="Project features" description="Only published projects can appear publicly.">
           {filteredProjects.length === 0 ? (

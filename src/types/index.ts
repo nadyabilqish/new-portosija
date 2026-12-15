@@ -107,7 +107,7 @@ export interface Student {
   tagline: string;
   bio: string;
   avatar: string;
-  /** Replaces the old single `areas of interest` value. Max three, free-form. */
+  /** Replaces the old single `specialization` value. Max three, free-form. */
   areasOfInterest: string[];
   skills: string[];
   /** @deprecated Interests were merged into Skills & interests. Kept for legacy records. */
