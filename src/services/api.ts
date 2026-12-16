@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { normalizeMediaValue, resolveMediaValue } from "../lib/storage";
+import { getVisitorId } from "../lib/visitor";
 import type {
   AdminStats,
   AchievementEntry,
@@ -746,10 +747,12 @@ export const likesApi = {
     portfolioId?: string;
     projectIds?: string[];
     userId?: string;
+    visitorId?: string;
   }): Promise<LikeSummary> {
     const { data, error } = await supabase.rpc("like_summary", {
       p_portfolio_id: input.portfolioId ?? null,
       p_project_ids: input.projectIds ?? [],
+      p_visitor_id: input.visitorId ?? null,
     });
     if (error) throw new Error(errorMessage(error, "Could not load likes."));
     const payload = (data ?? {}) as {
@@ -775,6 +778,7 @@ export const likesApi = {
     const { data, error } = await supabase.rpc("toggle_like", {
       p_item_type: itemType,
       p_item_id: itemId,
+      p_visitor_id: getVisitorId(),
     });
     if (error) throw new Error(errorMessage(error, "Could not update like."));
     const payload = (data ?? {}) as { liked?: boolean; total?: number };
