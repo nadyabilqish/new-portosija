@@ -1,14 +1,15 @@
 /**
  * Client-side image helpers.
  *
- * Uploads are persisted in `localStorage` as data URLs, so every image is
- * resized and re-encoded before it is stored. This keeps the mock store under
- * the browser quota without pulling in an image-processing dependency.
+ * Images are resized and re-encoded in the browser before they are uploaded
+ * to Supabase Storage. Nothing is stored as a data URL in the database.
  */
 
 const MAX_INPUT_BYTES = 12 * 1024 * 1024;
 
-export const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/avif";
+export const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/avif";
+export const ATTACHMENT_ACCEPT =
+  "image/png,image/jpeg,image/webp,image/avif,application/pdf";
 
 export interface CompressionOptions {
   maxSize?: number;
@@ -31,18 +32,29 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   });
 }
 
-function encode(canvas: HTMLCanvasElement, quality: number): string {
-  const webp = canvas.toDataURL("image/webp", quality);
-  if (webp.startsWith("data:image/webp")) return webp;
-  return canvas.toDataURL("image/jpeg", quality);
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type: string,
+  quality: number,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Your browser could not process that image."));
+      },
+      type,
+      quality,
+    );
+  });
 }
 
-export async function imageFileToDataUrl(
+export async function imageFileToBlob(
   file: File,
   { maxSize = 1280, quality = 0.82 }: CompressionOptions = {},
-): Promise<string> {
+): Promise<Blob> {
   if (!file.type.startsWith("image/")) {
-    throw new Error("Choose an image file (PNG, JPG, WEBP, GIF, or AVIF).");
+    throw new Error("Choose an image file (PNG, JPG, WEBP, or AVIF).");
   }
   if (file.size > MAX_INPUT_BYTES) {
     throw new Error("That image is larger than 12 MB. Choose a smaller file.");
@@ -66,21 +78,7 @@ export async function imageFileToDataUrl(
   context.imageSmoothingQuality = "high";
   context.drawImage(image, 0, 0, width, height);
 
-  return encode(canvas, quality);
-}
-
-/** Compresses an already-encoded data URL (used when re-ordering uploads). */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function dataUrlBytes(value: string): number {
-  if (!value.startsWith("data:")) return 0;
-  const comma = value.indexOf(",");
-  if (comma === -1) return 0;
-  const payload = value.slice(comma + 1);
-  const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
-  return Math.max(0, Math.floor((payload.length * 3) / 4) - padding);
+  const webp = await canvasToBlob(canvas, "image/webp", quality);
+  if (webp.type === "image/webp") return webp;
+  return canvasToBlob(canvas, "image/jpeg", quality);
 }

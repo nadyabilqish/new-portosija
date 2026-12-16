@@ -1,266 +1,365 @@
-import {
-  getDefaultStudentRecord,
-  invitations as seedInvitations,
-  projects as seedProjects,
-  reports as seedReports,
-  students as seedStudents,
-} from "../data/mockData";
+import { supabase } from "../lib/supabase";
+import { normalizeMediaValue, resolveMediaValue } from "../lib/storage";
 import type {
   AdminStats,
+  AchievementEntry,
+  EducationEntry,
+  ExperienceEntry,
   Invitation,
   LeaderboardEntry,
-  LikeEntry,
   LikeSummary,
   LikeTargetType,
   LoginResult,
+  PortfolioTheme,
   Project,
   ProjectCategory,
+  ProjectCreator,
   ProjectFilters,
   Report,
   SessionUser,
   SocialLink,
   Student,
   StudentFilters,
-  PortfolioTheme,
 } from "../types";
-import { defaultPrivacy, normalizeDateInput, randomCode, slugify } from "../utils/format";
+import { defaultPrivacy, slugify } from "../utils/format";
 
-const env = import.meta.env;
-export const apiConfig = {
-  baseUrl: (env.VITE_API_URL as string | undefined) ?? "http://localhost:8000/api",
-  useMock: (env.VITE_USE_MOCK as string | undefined) !== "false",
-};
-
-const STORAGE_PREFIX = "sija:mock:v2:";
-
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function readStore<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${key}`);
-    if (!raw) return clone(fallback);
-    return JSON.parse(raw) as T;
-  } catch {
-    return clone(fallback);
-  }
-}
-
-function writeStore<T>(key: string, value: T): void {
-  try {
-    window.localStorage.setItem(`${STORAGE_PREFIX}${key}`, JSON.stringify(value));
-  } catch {
-    // Mock persistence is best-effort. The session still works without storage.
-  }
-}
-
-interface MockAccount {
-  email: string;
-  password: string;
-  user: SessionUser;
-}
-
-const seedAccounts: MockAccount[] = [
-  {
-    email: "alya.putri@student.smkn9bekasi.sch.id",
-    password: "demo1234",
-    user: {
-      id: "stu-01",
-      name: "Alya Putri Ramadhani",
-      email: "alya.putri@student.smkn9bekasi.sch.id",
-      role: "student",
-      username: "alya-putri",
-    },
-  },
-  {
-    email: "bagas.pratama@student.smkn9bekasi.sch.id",
-    password: "demo1234",
-    user: {
-      id: "stu-02",
-      name: "Bagas Pratama",
-      email: "bagas.pratama@student.smkn9bekasi.sch.id",
-      role: "student",
-      username: "bagas-pratama",
-    },
-  },
-  {
-    email: "admin@smkn9bekasi.sch.id",
-    password: "demo1234",
-    user: {
-      id: "adm-01",
-      name: "Admin SIJA Nine",
-      email: "admin@smkn9bekasi.sch.id",
-      role: "admin",
-      username: "admin",
-    },
-  },
-];
-
-const toolsByArea: Record<string, string[]> = {
-  "Web Development": ["VS Code", "Git", "Figma"],
-  "Mobile Applications": ["Android Studio", "Git", "Figma"],
-  "UI/UX Design": ["Figma", "Framer", "Adobe Illustrator"],
-  Networking: ["Cisco Packet Tracer", "Wireshark", "GNS3"],
-  "Database Systems": ["MySQL Workbench", "DBeaver", "pgAdmin"],
-  Multimedia: ["Adobe Premiere", "After Effects", "Photoshop"],
-  "Full-stack Development": ["VS Code", "Git", "Docker"],
-};
-
-const languagesByArea: Record<string, string[]> = {
-  "Web Development": ["TypeScript", "JavaScript", "PHP"],
-  "Mobile Applications": ["Kotlin", "Dart", "JavaScript"],
-  "UI/UX Design": ["JavaScript", "HTML", "CSS"],
-  Networking: ["Python", "Bash", "PHP"],
-  "Database Systems": ["SQL", "Python", "PHP"],
-  Multimedia: ["JavaScript", "GLSL", "Python"],
-  "Full-stack Development": ["TypeScript", "SQL", "Go"],
-};
-
-function withProfileDefaults(student: Student): Student {
-  const legacy = student as Student & { specialization?: string };
-  const areasOfInterest = (
-    student.areasOfInterest ?? (legacy.specialization ? [legacy.specialization] : [])
-  )
-    .map((area) => area.trim())
-    .filter(Boolean)
-    .slice(0, 3);
-  const primaryArea = areasOfInterest[0] ?? legacy.specialization ?? "";
-  return {
-    ...student,
-    areasOfInterest,
-    tools: student.tools ?? toolsByArea[primaryArea] ?? [],
-    languages: student.languages ?? languagesByArea[primaryArea] ?? [],
-    privacy: { ...defaultPrivacy, ...student.privacy },
-    theme: {
-      ...student.theme,
-      sections: student.theme.sections.map((section) =>
-        section.type === "skills" ? { ...section, label: "Skills & interests" } : section,
-      ),
-    },
-    achievements: (student.achievements ?? []).map((achievement) => {
-      const legacy = achievement as unknown as {
-        issuer?: string;
-        year?: string;
-        date?: string;
-        organization?: string;
-        description?: string;
-      };
-      return {
-        ...achievement,
-        description: legacy.description ?? "",
-        date: normalizeDateInput(legacy.date ?? legacy.year ?? ""),
-        organization: legacy.organization ?? legacy.issuer ?? "",
-      };
-    }),
-  };
-}
-
-function hashValue(value: string): number {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-  return hash;
-}
-
-function buildSeedLikes(): LikeEntry[] {
-  const records: LikeEntry[] = [];
-  const addLikes = (itemType: LikeTargetType, itemId: string, min: number, spread: number) => {
-    const count = min + (hashValue(`${itemType}-${itemId}`) % spread);
-    for (let index = 0; index < count; index += 1) {
-      records.push({
-        id: `like-seed-${itemType}-${itemId}-${index}`,
-        itemType,
-        itemId,
-        userId: `seed-user-${(hashValue(itemId) + index * 7) % 48}`,
-        createdAt: "2026-05-01T09:00:00.000Z",
-      });
-    }
-  };
-  seedStudents.forEach((student) => addLikes("portfolio", student.id, 6, 37));
-  seedProjects.forEach((project) => addLikes("project", project.id, 2, 27));
-  return records;
-}
-
-let studentStore: Student[] = readStore("students", seedStudents).map(withProfileDefaults);
-let projectStore: Project[] = readStore("projects", seedProjects);
-let invitationStore: Invitation[] = readStore("invitations", seedInvitations);
-let reportStore: Report[] = readStore("reports", seedReports);
-let accountStore: MockAccount[] = readStore("accounts", seedAccounts);
-let likeStore: LikeEntry[] = readStore("likes", buildSeedLikes());
-let featuredStudentStore: string[] = readStore("featured-students", [
-  "stu-01",
-  "stu-18",
-  "stu-31",
-  "stu-47",
-]);
-
-function persist(): void {
-  writeStore("students", studentStore);
-  writeStore("projects", projectStore);
-  writeStore("invitations", invitationStore);
-  writeStore("reports", reportStore);
-  writeStore("accounts", accountStore);
-  writeStore("likes", likeStore);
-  writeStore("featured-students", featuredStudentStore);
+function emitDataChanged(): void {
   window.dispatchEvent(new CustomEvent("sija:data-changed"));
 }
 
-function delay(ms = 380): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
+function errorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = String((error as { message?: unknown }).message ?? "");
+    if (message) return message;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = window.localStorage.getItem("sija:token");
-  const response = await fetch(`${apiConfig.baseUrl}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-  });
+interface StudentRow {
+  id: string;
+  username: string;
+  name: string;
+  class_name: string | null;
+  cohort: string | null;
+  tagline: string | null;
+  bio: string | null;
+  avatar_path: string | null;
+  areas_of_interest: string[] | null;
+  skills: string[] | null;
+  interests: string[] | null;
+  tools: string[] | null;
+  languages: string[] | null;
+  location: string | null;
+  email: string | null;
+  phone: string | null;
+  date_of_birth: string | null;
+  facebook: string | null;
+  line: string | null;
+  telegram: string | null;
+  privacy: Record<string, boolean> | null;
+  socials: SocialLink[] | null;
+  education: EducationEntry[] | null;
+  experience: ExperienceEntry[] | null;
+  achievements: AchievementEntry[] | null;
+  featured_project_ids: string[] | null;
+  published: boolean;
+  verified: boolean;
+  featured: boolean;
+  featured_order: number | null;
+  theme: PortfolioTheme | null;
+}
 
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const payload = (await response.json()) as { message?: string };
-      if (payload.message) message = payload.message;
-    } catch {
-      // Keep the default message when the response has no JSON body.
+interface ProjectRow {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  excerpt: string | null;
+  description: string | null;
+  tech: string[] | null;
+  team_name: string | null;
+  year: string | null;
+  role: string | null;
+  timeline: string | null;
+  contribution: string | null;
+  links: SocialLink[] | null;
+  featured: boolean;
+  featured_order: number | null;
+  accent: string | null;
+  images: string[] | null;
+  visual: string | null;
+  gallery: string[] | null;
+  status: "published" | "draft";
+  updated_at: string | null;
+  creator_ids: string[] | null;
+}
+
+interface CreatorRow {
+  project_id: string;
+  id: string;
+  username: string;
+  name: string;
+  avatar_path: string | null;
+  areas_of_interest: string[] | null;
+}
+
+function defaultTheme(): PortfolioTheme {
+  return {
+    template: "minimal",
+    background: "#F5F3EE",
+    text: "#1D1D1B",
+    accent: "#526BFF",
+    font: "sans",
+    heading: "",
+    intro: "",
+    sections: [
+      { id: "sec-hero", type: "hero", label: "Hero", visible: true },
+      { id: "sec-about", type: "about", label: "About", visible: true },
+      { id: "sec-skills", type: "skills", label: "Skills & interests", visible: true },
+      { id: "sec-projects", type: "projects", label: "Selected projects", visible: true },
+      { id: "sec-experience", type: "experience", label: "Experience", visible: true },
+      { id: "sec-achievements", type: "achievements", label: "Achievements", visible: true },
+      { id: "sec-contact", type: "contact", label: "Contact", visible: true },
+    ],
+  };
+}
+
+async function mapStudentRow(row: StudentRow): Promise<Student> {
+  const experience = await Promise.all(
+    (row.experience ?? []).map(async (entry) => ({
+      ...entry,
+      attachments: await Promise.all(
+        (entry.attachments ?? []).map(async (attachment) => ({
+          ...attachment,
+          url: await resolveMediaValue(attachment.url),
+        })),
+      ),
+    })),
+  );
+  const achievements = await Promise.all(
+    (row.achievements ?? []).map(async (entry) => ({
+      ...entry,
+      image: entry.image ? await resolveMediaValue(entry.image) : undefined,
+    })),
+  );
+  return {
+    id: row.id,
+    username: row.username,
+    name: row.name,
+    className: row.class_name ?? "X SIJA",
+    cohort: row.cohort ?? "8th Generation · 2026",
+    tagline: row.tagline ?? "",
+    bio: row.bio ?? "",
+    avatar: row.avatar_path ?? "",
+    areasOfInterest: row.areas_of_interest ?? [],
+    skills: row.skills ?? [],
+    interests: row.interests ?? [],
+    tools: row.tools ?? [],
+    languages: row.languages ?? [],
+    location: row.location ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? undefined,
+    dateOfBirth: row.date_of_birth ?? undefined,
+    facebook: row.facebook ?? undefined,
+    line: row.line ?? undefined,
+    telegram: row.telegram ?? undefined,
+    privacy: { ...defaultPrivacy, ...(row.privacy ?? {}) },
+    socials: row.socials ?? [],
+    education: row.education ?? [],
+    experience,
+    achievements,
+    featuredProjectIds: row.featured_project_ids ?? [],
+    published: row.published,
+    verified: row.verified,
+    theme: row.theme ?? defaultTheme(),
+  };
+}
+
+async function fetchCreators(projectIds: string[]): Promise<Map<string, ProjectCreator[]>> {
+  const map = new Map<string, ProjectCreator[]>();
+  if (projectIds.length === 0) return map;
+  const { data, error } = await supabase
+    .from("public_project_creators")
+    .select("project_id, id, username, name, avatar_path, areas_of_interest")
+    .in("project_id", projectIds)
+    .order("position", { ascending: true });
+  if (error || !data) return map;
+  (data as CreatorRow[]).forEach((row) => {
+    const list = map.get(row.project_id) ?? [];
+    list.push({
+      id: row.id,
+      username: row.username,
+      name: row.name,
+      avatar: row.avatar_path ?? "",
+      areasOfInterest: row.areas_of_interest ?? [],
+    });
+    map.set(row.project_id, list);
+  });
+  return map;
+}
+
+async function mapProjectRow(row: ProjectRow, creators?: ProjectCreator[]): Promise<Project> {
+  let resolvedCreators = creators;
+  if (!resolvedCreators) {
+    const map = await fetchCreators([row.id]);
+    resolvedCreators = map.get(row.id) ?? [];
+  }
+  const creatorIds = row.creator_ids?.length
+    ? row.creator_ids
+    : resolvedCreators.map((creator) => creator.id);
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    category: row.category,
+    excerpt: row.excerpt ?? "",
+    description: row.description ?? "",
+    tech: row.tech ?? [],
+    creatorIds,
+    creators: resolvedCreators,
+    teamName: row.team_name ?? undefined,
+    year: row.year ?? "",
+    role: row.role ?? "",
+    timeline: row.timeline ?? "",
+    contribution: row.contribution ?? "",
+    links: row.links ?? [],
+    featured: row.featured,
+    accent: row.accent ?? "#526BFF",
+    images: row.images ?? [],
+    visual: row.visual ?? undefined,
+    gallery: (row.gallery ?? []) as Project["gallery"],
+    status: row.status,
+    updatedAt: (row.updated_at ?? "").slice(0, 10),
+  };
+}
+
+async function mapProjectRows(rows: ProjectRow[]): Promise<Project[]> {
+  const creators = await fetchCreators(rows.map((row) => row.id));
+  return Promise.all(rows.map((row) => mapProjectRow(row, creators.get(row.id) ?? [])));
+}
+interface AuthUserLike {
+  id: string;
+  email?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+}
+
+async function sessionUserFromAuthUser(authUser: AuthUserLike): Promise<SessionUser> {
+  const [{ data: profile }, { data: student }] = await Promise.all([
+    supabase.from("profiles").select("role").eq("id", authUser.id).maybeSingle(),
+    supabase.from("students").select("username, name, email").eq("id", authUser.id).maybeSingle(),
+  ]);
+  const metaName = authUser.user_metadata?.name;
+  const fallbackName =
+    typeof metaName === "string" && metaName.trim()
+      ? metaName.trim()
+      : (authUser.email ?? "").split("@")[0] || "User";
+  return {
+    id: authUser.id,
+    name: student?.name ?? fallbackName,
+    email: authUser.email ?? student?.email ?? "",
+    role: profile?.role === "admin" ? "admin" : "student",
+    username: student?.username ?? "",
+  };
+}
+
+export const authApi = {
+  async login(email: string, password: string): Promise<LoginResult> {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error) {
+      const message = error.message.toLowerCase().includes("invalid")
+        ? "Email or password is incorrect."
+        : error.message;
+      throw new Error(message);
     }
-    throw new Error(message);
-  }
+    if (!data.user || !data.session) throw new Error("Sign in failed. Please try again.");
+    const user = await sessionUserFromAuthUser(data.user);
+    return { token: data.session.access_token, user };
+  },
 
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
-}
+  async sessionUser(authUser: AuthUserLike): Promise<SessionUser> {
+    return sessionUserFromAuthUser(authUser);
+  },
 
-function ensureUsername(name: string): string {
-  const base = slugify(name) || "student";
-  let username = base;
-  let counter = 2;
-  while (studentStore.some((student) => student.username === username)) {
-    username = `${base}-${counter}`;
-    counter += 1;
-  }
-  return username;
-}
+  async register(input: {
+    name: string;
+    email: string;
+    password: string;
+    inviteCode: string;
+  }): Promise<{ message: string }> {
+    const { data, error } = await supabase.functions.invoke("register-with-invitation", {
+      body: input,
+    });
+    if (error) {
+      let message = error.message || "Registration failed. Please try again.";
+      const context = (error as { context?: Response }).context;
+      if (context && typeof context.clone === "function") {
+        try {
+          const body = (await context.clone().json()) as { message?: string };
+          if (body.message) message = body.message;
+        } catch {
+          // Keep the default message when the function returned no JSON body.
+        }
+      }
+      throw new Error(message);
+    }
+    const payload = data as { message?: string } | null;
+    return {
+      message:
+        payload?.message ??
+        "Invitation accepted. Your account is ready — you can sign in now.",
+    };
+  },
 
-function ensureSlug(title: string): string {
-  const base = slugify(title) || "project";
-  let slug = base;
-  let counter = 2;
-  while (projectStore.some((project) => project.slug === slug)) {
-    slug = `${base}-${counter}`;
-    counter += 1;
-  }
-  return slug;
-}
+  async requestPasswordReset(email: string): Promise<{ message: string }> {
+    const redirectTo = `${window.location.origin}/reset-password`;
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo,
+    });
+    if (error && error.status === 429) throw new Error(error.message);
+    return {
+      message: `If an account exists for ${email}, a reset link has been sent. Check your inbox.`,
+    };
+  },
 
+  async resetPassword(password: string): Promise<{ message: string }> {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw new Error(error.message);
+    await supabase.auth.signOut();
+    return {
+      message: "Your password has been reset. You can now sign in with the new password.",
+    };
+  },
+
+  async changePassword(input: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ message: string }> {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user?.email) throw new Error("Sign in to change your password.");
+    const { error: verifyError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: input.currentPassword,
+    });
+    if (verifyError) throw new Error("The current password is incorrect.");
+    const { error } = await supabase.auth.updateUser({ password: input.newPassword });
+    if (error) throw new Error(error.message);
+    return { message: "Your password has been updated." };
+  },
+
+  async changeEmail(email: string): Promise<{ message: string }> {
+    const { error } = await supabase.auth.updateUser({ email: email.trim().toLowerCase() });
+    if (error) throw new Error(error.message);
+    return {
+      message: `We sent a confirmation link to ${email}. Your sign-in email changes after you confirm it.`,
+    };
+  },
+};
 function sortStudents(list: Student[], sort: StudentFilters["sort"]): Student[] {
   const next = [...list];
   if (sort === "featured") {
@@ -277,162 +376,63 @@ function sortStudents(list: Student[], sort: StudentFilters["sort"]): Student[] 
   return next;
 }
 
-export const authApi = {
-  async login(email: string, password: string): Promise<LoginResult> {
-    if (!apiConfig.useMock) {
-      return request<LoginResult>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-    }
-    await delay(650);
-    const account = accountStore.find(
-      (item) => item.email.toLowerCase() === email.trim().toLowerCase(),
-    );
-    if (!account || account.password !== password) {
-      throw new Error("Email or password is incorrect. Try the demo account below.");
-    }
-    return {
-      token: `mock-token-${account.user.id}-${Date.now()}`,
-      user: clone(account.user),
-    };
-  },
-
-  async register(input: {
-    name: string;
-    email: string;
-    password: string;
-    inviteCode: string;
-  }): Promise<{ message: string }> {
-    if (!apiConfig.useMock) {
-      return request<{ message: string }>("/auth/register", {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
-    }
-    await delay(750);
-    const code = input.inviteCode.trim().toUpperCase();
-    const invitation = invitationStore.find((item) => item.code.toUpperCase() === code);
-    if (!invitation || invitation.status !== "active") {
-      throw new Error("That invitation code is invalid, expired, or already used.");
-    }
-    if (
-      accountStore.some(
-        (item) => item.email.toLowerCase() === input.email.trim().toLowerCase(),
-      )
-    ) {
-      throw new Error("An account with that email already exists. Try signing in instead.");
-    }
-
-    const username = ensureUsername(input.name);
-    const newStudent = getDefaultStudentRecord(input.name.trim(), input.email.trim());
-    newStudent.username = username;
-    studentStore = [newStudent, ...studentStore];
-    accountStore = [
-      ...accountStore,
-      {
-        email: input.email.trim(),
-        password: input.password,
-        user: {
-          id: newStudent.id,
-          name: newStudent.name,
-          email: newStudent.email,
-          role: "student",
-          username,
-        },
-      },
-    ];
-    invitationStore = invitationStore.map((item) =>
-      item.id === invitation.id
-        ? { ...item, status: "used", usedBy: input.name.trim() }
-        : item,
-    );
-    persist();
-    return { message: "Invitation accepted. Your account is ready — you can sign in now." };
-  },
-
-  async requestPasswordReset(email: string): Promise<{ message: string }> {
-    if (!apiConfig.useMock) {
-      return request<{ message: string }>("/auth/forgot-password", {
-        method: "POST",
-        body: JSON.stringify({ email }),
-      });
-    }
-    await delay(700);
-    return {
-      message: `If an account exists for ${email}, a reset link has been sent. (Demo mode — no email was actually sent.)`,
-    };
-  },
-
-  async resetPassword(token: string, password: string): Promise<{ message: string }> {
-    if (!apiConfig.useMock) {
-      return request<{ message: string }>("/auth/reset-password", {
-        method: "POST",
-        body: JSON.stringify({ token, password }),
-      });
-    }
-    await delay(700);
-    void password;
-    return {
-      message: `Your password has been reset. You can now sign in with the new password. (Demo token: ${token.slice(0, 8)}…)`,
-    };
-  },
-
-  async changePassword(input: {
-    currentPassword: string;
-    newPassword: string;
-  }): Promise<{ message: string }> {
-    if (!apiConfig.useMock) {
-      return request<{ message: string }>("/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
-    }
-    await delay(650);
-    if (input.currentPassword !== "demo1234") {
-      throw new Error(
-        "The current password is incorrect. In demo mode the password is “demo1234”.",
-      );
-    }
-    const session = window.localStorage.getItem("sija:session");
-    if (session) {
-      try {
-        const parsed = JSON.parse(session) as SessionUser;
-        accountStore = accountStore.map((account) =>
-          account.user.id === parsed.id
-            ? { ...account, password: input.newPassword }
-            : account,
-        );
-        persist();
-      } catch {
-        // Keep the demo flow forgiving if the stored session is malformed.
-      }
-    }
-    return { message: "Password updated for this session (demo persistence)." };
-  },
-};
+function buildStudentUpdate(patch: Partial<Student>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  if (patch.name !== undefined) payload.name = patch.name.trim();
+  if (patch.className !== undefined) payload.class_name = patch.className;
+  if (patch.cohort !== undefined) payload.cohort = patch.cohort;
+  if (patch.tagline !== undefined) payload.tagline = patch.tagline;
+  if (patch.bio !== undefined) payload.bio = patch.bio;
+  if (patch.avatar !== undefined) payload.avatar_path = patch.avatar;
+  if (patch.areasOfInterest !== undefined) {
+    payload.areas_of_interest = patch.areasOfInterest.slice(0, 3);
+  }
+  if (patch.skills !== undefined) payload.skills = patch.skills;
+  if (patch.interests !== undefined) payload.interests = patch.interests;
+  if (patch.tools !== undefined) payload.tools = patch.tools ?? [];
+  if (patch.languages !== undefined) payload.languages = patch.languages ?? [];
+  if (patch.location !== undefined) payload.location = patch.location;
+  if (patch.email !== undefined) payload.email = patch.email.trim().toLowerCase();
+  if (patch.phone !== undefined) payload.phone = patch.phone?.trim() || null;
+  if (patch.dateOfBirth !== undefined) payload.date_of_birth = patch.dateOfBirth || null;
+  if (patch.facebook !== undefined) payload.facebook = patch.facebook?.trim() || null;
+  if (patch.line !== undefined) payload.line = patch.line?.trim() || null;
+  if (patch.telegram !== undefined) payload.telegram = patch.telegram?.trim() || null;
+  if (patch.privacy !== undefined) payload.privacy = patch.privacy;
+  if (patch.socials !== undefined) payload.socials = patch.socials;
+  if (patch.education !== undefined) payload.education = patch.education;
+  if (patch.experience !== undefined) {
+    payload.experience = patch.experience.map((entry) => ({
+      ...entry,
+      attachments: (entry.attachments ?? []).map((attachment) => ({
+        ...attachment,
+        url: normalizeMediaValue(attachment.url),
+      })),
+    }));
+  }
+  if (patch.achievements !== undefined) {
+    payload.achievements = patch.achievements.map((entry) => ({
+      ...entry,
+      image: entry.image ? normalizeMediaValue(entry.image) : undefined,
+    }));
+  }
+  if (patch.theme !== undefined) payload.theme = patch.theme;
+  if (patch.published !== undefined) payload.published = patch.published;
+  return payload;
+}
 
 export const studentsApi = {
   async list(filters: StudentFilters = {}): Promise<Student[]> {
-    if (!apiConfig.useMock) {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.set(key, String(value));
-      });
-      return request<Student[]>(`/students?${params.toString()}`);
-    }
-    await delay(300);
+    const { data, error } = await supabase.from("public_students").select("*");
+    if (error) throw new Error(errorMessage(error, "Could not load the student directory."));
+    const mapped = await Promise.all(
+      ((data ?? []) as StudentRow[]).map((row) => mapStudentRow(row)),
+    );
     const query = filters.query?.trim().toLowerCase() ?? "";
-    let result = studentStore.filter((student) => student.published);
+    let result = mapped;
     if (query) {
       result = result.filter((student) =>
-        [
-          student.name,
-          student.tagline,
-          ...student.areasOfInterest,
-          ...student.skills,
-          ...(student.interests ?? []),
-        ]
+        [student.name, student.tagline, ...student.areasOfInterest, ...student.skills, ...(student.interests ?? [])]
           .join(" ")
           .toLowerCase()
           .includes(query),
@@ -447,112 +447,147 @@ export const studentsApi = {
     if (filters.skill) {
       result = result.filter((student) => student.skills.includes(filters.skill as string));
     }
-    return clone(sortStudents(result, filters.sort));
+    return sortStudents(result, filters.sort);
   },
 
   async listFeatured(): Promise<Student[]> {
-    if (!apiConfig.useMock) return request<Student[]>("/students/featured");
-    await delay(180);
-    return clone(
-      featuredStudentStore
-        .map((id) => studentStore.find((student) => student.id === id))
-        .filter((student): student is Student => Boolean(student))
-        .filter((student) => student.published),
-    );
+    const { data, error } = await supabase
+      .from("public_students")
+      .select("*")
+      .eq("featured", true)
+      .order("featured_order", { ascending: true, nullsFirst: false })
+      .order("name", { ascending: true });
+    if (error) throw new Error(errorMessage(error, "Could not load featured students."));
+    return Promise.all(((data ?? []) as StudentRow[]).map((row) => mapStudentRow(row)));
   },
 
   async listAll(): Promise<Student[]> {
-    if (!apiConfig.useMock) return request<Student[]>("/admin/students");
-    await delay(250);
-    return clone(studentStore);
+    const { data, error } = await supabase.from("students").select("*").order("name", { ascending: true });
+    if (error) throw new Error(errorMessage(error, "Could not load students."));
+    return Promise.all(((data ?? []) as StudentRow[]).map((row) => mapStudentRow(row)));
   },
 
   async getByUsername(username: string): Promise<Student> {
-    if (!apiConfig.useMock) return request<Student>(`/students/${username}`);
-    await delay(260);
-    const student = studentStore.find((item) => item.username === username);
-    if (!student) throw new Error("Portfolio not found.");
-    return clone(student);
+    const base = await supabase.from("students").select("*").eq("username", username).maybeSingle();
+    if (base.data) return mapStudentRow(base.data as StudentRow);
+    const pub = await supabase.from("public_students").select("*").eq("username", username).maybeSingle();
+    if (pub.error) throw new Error(errorMessage(pub.error, "Portfolio not found."));
+    if (!pub.data) throw new Error("Portfolio not found.");
+    return mapStudentRow(pub.data as StudentRow);
   },
 
   async update(username: string, patch: Partial<Student>): Promise<Student> {
-    if (!apiConfig.useMock) {
-      return request<Student>(`/students/${username}`, {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-      });
-    }
-    await delay(450);
-    const index = studentStore.findIndex((item) => item.username === username);
-    if (index === -1) throw new Error("Student profile not found.");
-    const current = studentStore[index];
-    const updated: Student = withProfileDefaults({
-      ...current,
-      ...patch,
-      id: current.id,
-      username: current.username,
-      theme: patch.theme ?? current.theme,
-    });
-    studentStore = studentStore.map((item, itemIndex) =>
-      itemIndex === index ? updated : item,
-    );
-    accountStore = accountStore.map((account) =>
-      account.user.username === username
-        ? {
-            ...account,
-            email: updated.email,
-            user: { ...account.user, name: updated.name, email: updated.email },
-          }
-        : account,
-    );
-    persist();
-    return clone(updated);
+    const payload = buildStudentUpdate(patch);
+    if (Object.keys(payload).length === 0) return studentsApi.getByUsername(username);
+    const { data, error } = await supabase
+      .from("students")
+      .update(payload)
+      .eq("username", username)
+      .select("*")
+      .single();
+    if (error) throw new Error(errorMessage(error, "Could not update the profile."));
+    emitDataChanged();
+    return mapStudentRow(data as StudentRow);
   },
 
   async setFeatured(id: string, featured: boolean): Promise<void> {
-    if (!apiConfig.useMock) {
-      await request(`/admin/students/${id}/featured`, {
-        method: "PATCH",
-        body: JSON.stringify({ featured }),
-      });
-      return;
-    }
-    await delay(250);
-    featuredStudentStore = featured
-      ? Array.from(new Set([...featuredStudentStore, id]))
-      : featuredStudentStore.filter((item) => item !== id);
-    persist();
+    const { error } = await supabase.from("students").update({ featured }).eq("id", id);
+    if (error) throw new Error(errorMessage(error, "Could not update featured status."));
+    emitDataChanged();
   },
 
   async setSuspended(id: string): Promise<void> {
-    if (!apiConfig.useMock) {
-      await request(`/admin/students/${id}/suspend`, { method: "POST" });
-      return;
-    }
-    await delay(250);
-    studentStore = studentStore.map((student) =>
-      student.id === id ? { ...student, published: false, verified: false } : student,
-    );
-    persist();
+    const { error } = await supabase
+      .from("students")
+      .update({
+        suspended: true,
+        suspended_at: new Date().toISOString(),
+        published: false,
+        verified: false,
+        featured: false,
+      })
+      .eq("id", id);
+    if (error) throw new Error(errorMessage(error, "Could not suspend the student."));
+    emitDataChanged();
   },
 
   async isFeatured(id: string): Promise<boolean> {
-    return featuredStudentStore.includes(id);
+    const { data } = await supabase.from("students").select("featured").eq("id", id).maybeSingle();
+    return Boolean(data?.featured);
+  },
+
+  async moveFeatured(id: string, direction: -1 | 1): Promise<void> {
+    const { error } = await supabase.rpc("move_featured_student", {
+      p_id: id,
+      p_direction: direction,
+    });
+    if (error) throw new Error(errorMessage(error, "Could not change spotlight order."));
+    emitDataChanged();
+  },
+
+  async filterOptions(): Promise<{ skills: string[]; areas: string[] }> {
+    const { data, error } = await supabase.rpc("student_filter_options");
+    if (error) throw new Error(errorMessage(error, "Could not load filter options."));
+    const payload = (data ?? {}) as { skills?: string[]; areas?: string[] };
+    return { skills: payload.skills ?? [], areas: payload.areas ?? [] };
   },
 };
+export type ProjectDraft = {
+  title: string;
+  category: ProjectCategory;
+  excerpt: string;
+  description: string;
+  tech: string[];
+  year: string;
+  role: string;
+  timeline: string;
+  contribution: string;
+  links: SocialLink[];
+  accent: string;
+  images?: string[];
+  visual?: string;
+  status: "published" | "draft";
+};
+
+function buildProjectUpdate(patch: Partial<Project>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  if (patch.slug !== undefined) payload.slug = slugify(patch.slug) || patch.slug;
+  if (patch.title !== undefined) payload.title = patch.title;
+  if (patch.category !== undefined) payload.category = patch.category;
+  if (patch.excerpt !== undefined) payload.excerpt = patch.excerpt;
+  if (patch.description !== undefined) payload.description = patch.description;
+  if (patch.tech !== undefined) payload.tech = patch.tech;
+  if (patch.teamName !== undefined) payload.team_name = patch.teamName || null;
+  if (patch.year !== undefined) payload.year = patch.year;
+  if (patch.role !== undefined) payload.role = patch.role;
+  if (patch.timeline !== undefined) payload.timeline = patch.timeline;
+  if (patch.contribution !== undefined) payload.contribution = patch.contribution;
+  if (patch.links !== undefined) payload.links = patch.links;
+  if (patch.accent !== undefined) payload.accent = patch.accent;
+  if (patch.images !== undefined) payload.images = patch.images.slice(0, 8);
+  if (patch.visual !== undefined) payload.visual = patch.visual || null;
+  if (patch.featured !== undefined) payload.featured = patch.featured;
+  if (patch.status !== undefined) payload.status = patch.status;
+  return payload;
+}
+
+async function ensureProjectSlug(title: string): Promise<string> {
+  const base = slugify(title) || "project";
+  for (let counter = 1; counter < 50; counter += 1) {
+    const candidate = counter === 1 ? base : `${base}-${counter}`;
+    const { data } = await supabase.from("projects").select("id").eq("slug", candidate).maybeSingle();
+    if (!data) return candidate;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}
 
 export const projectsApi = {
   async list(filters: ProjectFilters = {}): Promise<Project[]> {
-    if (!apiConfig.useMock) {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.set(key, String(value));
-      });
-      return request<Project[]>(`/projects?${params.toString()}`);
-    }
-    await delay(300);
+    const { data, error } = await supabase.from("public_projects").select("*");
+    if (error) throw new Error(errorMessage(error, "Could not load projects."));
+    const mapped = await mapProjectRows((data ?? []) as ProjectRow[]);
     const query = filters.query?.trim().toLowerCase() ?? "";
-    let result = projectStore.filter((project) => project.status === "published");
+    let result = mapped;
     if (query) {
       result = result.filter((project) =>
         [project.title, project.excerpt, project.category, ...project.tech]
@@ -570,122 +605,131 @@ export const projectsApi = {
     } else {
       ordered.sort((a, b) => b.year.localeCompare(a.year) || a.title.localeCompare(b.title));
     }
-    return clone(ordered);
+    return ordered;
   },
 
   async listFeatured(): Promise<Project[]> {
-    if (!apiConfig.useMock) return request<Project[]>("/projects/featured");
-    await delay(180);
-    return clone(projectStore.filter((project) => project.featured && project.status === "published"));
+    const { data, error } = await supabase.from("public_projects").select("*").eq("featured", true);
+    if (error) throw new Error(errorMessage(error, "Could not load featured projects."));
+    const mapped = await mapProjectRows((data ?? []) as ProjectRow[]);
+    return mapped.sort((a, b) => a.title.localeCompare(b.title));
   },
 
   async listAll(): Promise<Project[]> {
-    if (!apiConfig.useMock) return request<Project[]>("/admin/projects");
-    await delay(280);
-    return clone(projectStore);
+    const { data, error } = await supabase
+      .from("projects")
+      .select("*")
+      .order("updated_at", { ascending: false });
+    if (error) throw new Error(errorMessage(error, "Could not load projects."));
+    return mapProjectRows((data ?? []) as ProjectRow[]);
   },
 
   async getBySlug(slug: string): Promise<Project> {
-    if (!apiConfig.useMock) return request<Project>(`/projects/${slug}`);
-    await delay(260);
-    const project = projectStore.find((item) => item.slug === slug);
-    if (!project) throw new Error("Project not found.");
-    return clone(project);
+    const pub = await supabase.from("public_projects").select("*").eq("slug", slug).maybeSingle();
+    if (pub.data) {
+      const rows = await fetchCreators([(pub.data as ProjectRow).id]);
+      return mapProjectRow(pub.data as ProjectRow, rows.get((pub.data as ProjectRow).id) ?? []);
+    }
+    const own = await supabase.from("projects").select("*").eq("slug", slug).maybeSingle();
+    if (own.data) return mapProjectRow(own.data as ProjectRow);
+    throw new Error("Project not found.");
   },
 
   async listForStudent(studentId: string): Promise<Project[]> {
-    if (!apiConfig.useMock) return request<Project[]>(`/students/id/${studentId}/projects`);
-    await delay(260);
-    return clone(projectStore.filter((project) => project.creatorIds.includes(studentId)));
+    const published = await supabase
+      .from("public_projects")
+      .select("*")
+      .contains("creator_ids", [studentId]);
+    const drafts = await supabase
+      .from("projects")
+      .select("*")
+      .eq("owner_id", studentId)
+      .eq("status", "draft");
+    const rows = [
+      ...((published.data ?? []) as ProjectRow[]),
+      ...((drafts.data ?? []) as ProjectRow[]),
+    ];
+    const seen = new Set<string>();
+    const uniqueRows = rows.filter((row) => {
+      if (seen.has(row.id)) return false;
+      seen.add(row.id);
+      return true;
+    });
+    const mapped = await mapProjectRows(uniqueRows);
+    return mapped.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   },
 
   async create(studentId: string, draft: ProjectDraft): Promise<Project> {
-    if (!apiConfig.useMock) {
-      return request<Project>("/projects", {
-        method: "POST",
-        body: JSON.stringify({ ...draft, creatorIds: [studentId] }),
-      });
-    }
-    await delay(450);
-    const project: Project = {
-      id: `prj-${Date.now()}`,
-      slug: ensureSlug(draft.title),
-      ...draft,
-      creatorIds: [studentId],
-      featured: false,
-      images: draft.images ?? [],
-      updatedAt: new Date().toISOString().slice(0, 10),
+    let slug = await ensureProjectSlug(draft.title);
+    const basePayload = {
+      owner_id: studentId,
+      slug,
+      title: draft.title,
+      category: draft.category,
+      excerpt: draft.excerpt,
+      description: draft.description,
+      tech: draft.tech,
+      year: draft.year,
+      role: draft.role,
+      timeline: draft.timeline,
+      contribution: draft.contribution,
+      links: draft.links,
+      accent: draft.accent,
+      images: (draft.images ?? []).slice(0, 8),
+      visual: draft.visual ?? null,
+      status: draft.status,
     };
-    projectStore = [project, ...projectStore];
-    persist();
-    return clone(project);
+    let created = await supabase.from("projects").insert(basePayload).select("*").single();
+    if (created.error?.code === "23505") {
+      slug = `${slugify(draft.title) || "project"}-${Date.now().toString(36).slice(-4)}`;
+      created = await supabase.from("projects").insert({ ...basePayload, slug }).select("*").single();
+    }
+    if (created.error || !created.data) {
+      throw new Error(errorMessage(created.error, "Could not create the project."));
+    }
+    const projectRow = created.data as ProjectRow;
+    const { error: creatorError } = await supabase.from("project_creators").insert({
+      project_id: projectRow.id,
+      student_id: studentId,
+      position: 0,
+    });
+    if (creatorError) {
+      await supabase.from("projects").delete().eq("id", projectRow.id);
+      throw new Error(errorMessage(creatorError, "Could not save the project creator."));
+    }
+    emitDataChanged();
+    return mapProjectRow(projectRow);
   },
 
   async update(id: string, patch: Partial<Project>): Promise<Project> {
-    if (!apiConfig.useMock) {
-      return request<Project>(`/projects/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-      });
+    const payload = buildProjectUpdate(patch);
+    if (Object.keys(payload).length === 0) {
+      const { data, error } = await supabase.from("projects").select("*").eq("id", id).single();
+      if (error || !data) throw new Error(errorMessage(error, "Project not found."));
+      return mapProjectRow(data as ProjectRow);
     }
-    await delay(450);
-    const current = projectStore.find((project) => project.id === id);
-    if (!current) throw new Error("Project not found.");
-    const updated: Project = {
-      ...current,
-      ...patch,
-      id: current.id,
-      slug: patch.slug ?? current.slug,
-      updatedAt: new Date().toISOString().slice(0, 10),
-    };
-    projectStore = projectStore.map((project) => (project.id === id ? updated : project));
-    persist();
-    return clone(updated);
+    const { data, error } = await supabase
+      .from("projects")
+      .update(payload)
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error || !data) throw new Error(errorMessage(error, "Could not update the project."));
+    emitDataChanged();
+    return mapProjectRow(data as ProjectRow);
   },
 
   async remove(id: string): Promise<void> {
-    if (!apiConfig.useMock) {
-      await request(`/projects/${id}`, { method: "DELETE" });
-      return;
-    }
-    await delay(350);
-    projectStore = projectStore.filter((project) => project.id !== id);
-    persist();
+    const { error } = await supabase.from("projects").delete().eq("id", id);
+    if (error) throw new Error(errorMessage(error, "Could not delete the project."));
+    emitDataChanged();
   },
 
   async setFeatured(id: string, featured: boolean): Promise<void> {
-    if (!apiConfig.useMock) {
-      await request(`/admin/projects/${id}/featured`, {
-        method: "PATCH",
-        body: JSON.stringify({ featured }),
-      });
-      return;
-    }
-    await delay(250);
-    projectStore = projectStore.map((project) =>
-      project.id === id ? { ...project, featured } : project,
-    );
-    persist();
+    const { error } = await supabase.from("projects").update({ featured }).eq("id", id);
+    if (error) throw new Error(errorMessage(error, "Could not update project featured status."));
+    emitDataChanged();
   },
-};
-
-export type ProjectDraft = {
-  title: string;
-  category: ProjectCategory;
-  excerpt: string;
-  description: string;
-  tech: string[];
-  year: string;
-  role: string;
-  timeline: string;
-  contribution: string;
-  links: SocialLink[];
-  accent: string;
-  /** `images[0]` is the cover, the rest form the gallery. Max 8. */
-  images?: string[];
-  /** Optional fallback illustration when no cover image was uploaded. */
-  visual?: string;
-  status: "published" | "draft";
 };
 
 export const portfolioApi = {
@@ -693,21 +737,9 @@ export const portfolioApi = {
     return studentsApi.getByUsername(username);
   },
   async save(username: string, theme: PortfolioTheme): Promise<Student> {
-    if (!apiConfig.useMock) {
-      return request<Student>(`/portfolios/${username}`, {
-        method: "PUT",
-        body: JSON.stringify({ theme }),
-      });
-    }
     return studentsApi.update(username, { theme });
   },
 };
-
-function likeTotal(itemType: LikeTargetType, itemId: string): number {
-  return likeStore.filter(
-    (like) => like.itemType === itemType && like.itemId === itemId,
-  ).length;
-}
 
 export const likesApi = {
   async summary(input: {
@@ -715,33 +747,22 @@ export const likesApi = {
     projectIds?: string[];
     userId?: string;
   }): Promise<LikeSummary> {
-    if (!apiConfig.useMock) {
-      const params = new URLSearchParams();
-      if (input.portfolioId) params.set("portfolioId", input.portfolioId);
-      if (input.projectIds?.length) params.set("projectIds", input.projectIds.join(","));
-      return request<LikeSummary>(`/likes/summary?${params.toString()}`);
-    }
-    await delay(220);
-    const projectIds = input.projectIds ?? [];
-    const portfolio = input.portfolioId ? likeTotal("portfolio", input.portfolioId) : 0;
-    const projects = Object.fromEntries(
-      projectIds.map((id) => [id, likeTotal("project", id)]),
-    );
-    const userLikes = input.userId
-      ? likeStore.filter((like) => like.userId === input.userId)
-      : [];
+    const { data, error } = await supabase.rpc("like_summary", {
+      p_portfolio_id: input.portfolioId ?? null,
+      p_project_ids: input.projectIds ?? [],
+    });
+    if (error) throw new Error(errorMessage(error, "Could not load likes."));
+    const payload = (data ?? {}) as {
+      portfolio?: number;
+      projects?: Record<string, number>;
+      likedPortfolio?: boolean;
+      likedProjects?: string[];
+    };
     return {
-      portfolio,
-      projects,
-      likedPortfolio: Boolean(
-        input.portfolioId &&
-          userLikes.some(
-            (like) => like.itemType === "portfolio" && like.itemId === input.portfolioId,
-          ),
-      ),
-      likedProjects: projectIds.filter((id) =>
-        userLikes.some((like) => like.itemType === "project" && like.itemId === id),
-      ),
+      portfolio: Number(payload.portfolio ?? 0),
+      projects: payload.projects ?? {},
+      likedPortfolio: Boolean(payload.likedPortfolio),
+      likedProjects: payload.likedProjects ?? [],
     };
   },
 
@@ -750,135 +771,135 @@ export const likesApi = {
     itemId: string,
     userId: string,
   ): Promise<{ liked: boolean; total: number }> {
-    if (!apiConfig.useMock) {
-      return request<{ liked: boolean; total: number }>("/likes/toggle", {
-        method: "POST",
-        body: JSON.stringify({ itemType, itemId, userId }),
-      });
-    }
-    await delay(260);
-    const account = userId.trim();
-    if (!account) throw new Error("Sign in to like this work.");
-    if (itemType === "portfolio" && !studentStore.some((student) => student.id === itemId)) {
-      throw new Error("Portfolio not found.");
-    }
-    if (itemType === "project" && !projectStore.some((project) => project.id === itemId)) {
-      throw new Error("Project not found.");
-    }
-
-    const existing = likeStore.filter(
-      (like) =>
-        like.itemType === itemType && like.itemId === itemId && like.userId === account,
-    );
-    if (existing.length > 0) {
-      likeStore = likeStore.filter(
-        (like) =>
-          !(
-            like.itemType === itemType &&
-            like.itemId === itemId &&
-            like.userId === account
-          ),
-      );
-    } else {
-      likeStore = [
-        {
-          id: `like-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          itemType,
-          itemId,
-          userId: account,
-          createdAt: new Date().toISOString(),
-        },
-        ...likeStore,
-      ];
-    }
-    persist();
-    return { liked: existing.length === 0, total: likeTotal(itemType, itemId) };
+    void userId;
+    const { data, error } = await supabase.rpc("toggle_like", {
+      p_item_type: itemType,
+      p_item_id: itemId,
+    });
+    if (error) throw new Error(errorMessage(error, "Could not update like."));
+    const payload = (data ?? {}) as { liked?: boolean; total?: number };
+    emitDataChanged();
+    return { liked: Boolean(payload.liked), total: Number(payload.total ?? 0) };
   },
 
   async leaderboard(): Promise<LeaderboardEntry[]> {
-    if (!apiConfig.useMock) return request<LeaderboardEntry[]>("/likes/leaderboard");
-    await delay(320);
-    const publishedProjects = projectStore.filter((project) => project.status === "published");
-    const rows = studentStore
-      .filter((student) => student.published)
-      .map((student) => {
-        const portfolioLikes = likeTotal("portfolio", student.id);
-        const projectLikes = publishedProjects.reduce(
-          (sum, project) =>
-            project.creatorIds.includes(student.id)
-              ? sum + likeTotal("project", project.id)
-              : sum,
-          0,
-        );
-        return {
-          studentId: student.id,
-          username: student.username,
-          name: student.name,
-          avatar: student.avatar,
-          areas: student.areasOfInterest,
-          portfolioLikes,
-          projectLikes,
-          totalLikes: portfolioLikes + projectLikes,
-        };
-      })
-      .sort(
-        (a, b) =>
-          b.totalLikes - a.totalLikes ||
-          b.projectLikes - a.projectLikes ||
-          a.name.localeCompare(b.name),
-      );
-
-    return rows.map((row, index) => ({ ...row, rank: index + 1 }));
+    const { data, error } = await supabase.rpc("leaderboard");
+    if (error) throw new Error(errorMessage(error, "Could not load the leaderboard."));
+    const rows = (data ?? []) as Array<{
+      student_id: string;
+      username: string;
+      name: string;
+      avatar: string | null;
+      areas: string[] | null;
+      portfolio_likes: number | string;
+      project_likes: number | string;
+      total_likes: number | string;
+    }>;
+    return rows.map((row, index) => ({
+      rank: index + 1,
+      studentId: row.student_id,
+      username: row.username,
+      name: row.name,
+      avatar: row.avatar ?? "",
+      areas: row.areas ?? [],
+      portfolioLikes: Number(row.portfolio_likes ?? 0),
+      projectLikes: Number(row.project_likes ?? 0),
+      totalLikes: Number(row.total_likes ?? 0),
+    }));
   },
 };
+interface InvitationRow {
+  id: string;
+  code: string;
+  email: string;
+  status: Invitation["status"];
+  created_at: string;
+  used_by: string | null;
+}
+
+async function mapInvitationRows(rows: InvitationRow[]): Promise<Invitation[]> {
+  const usedIds = rows
+    .map((row) => row.used_by)
+    .filter((id): id is string => Boolean(id));
+  const names = new Map<string, string>();
+  if (usedIds.length > 0) {
+    const { data } = await supabase.from("students").select("id, name").in("id", usedIds);
+    (data ?? []).forEach((row: { id: string; name: string }) => names.set(row.id, row.name));
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    email: row.email,
+    status: row.status,
+    createdAt: row.created_at,
+    usedBy: row.used_by ? names.get(row.used_by) : undefined,
+  }));
+}
 
 export const invitationsApi = {
   async list(): Promise<Invitation[]> {
-    if (!apiConfig.useMock) return request<Invitation[]>("/invitations");
-    await delay(260);
-    return clone(invitationStore);
+    const { data, error } = await supabase
+      .from("invitations")
+      .select("id, code, email, status, created_at, used_by")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(errorMessage(error, "Could not load invitations."));
+    return mapInvitationRows((data ?? []) as InvitationRow[]);
   },
   async create(email: string): Promise<Invitation> {
-    if (!apiConfig.useMock) {
-      return request<Invitation>("/invitations", {
-        method: "POST",
-        body: JSON.stringify({ email }),
-      });
-    }
-    await delay(400);
-    let code = randomCode();
-    while (invitationStore.some((invitation) => invitation.code === code)) {
-      code = randomCode();
-    }
-    const invitation: Invitation = {
-      id: `inv-${Date.now()}`,
-      code,
-      email,
-      status: "active",
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-    invitationStore = [invitation, ...invitationStore];
-    persist();
-    return clone(invitation);
+    const { data, error } = await supabase
+      .from("invitations")
+      .insert({ email: email.trim().toLowerCase() })
+      .select("id, code, email, status, created_at, used_by")
+      .single();
+    if (error || !data) throw new Error(errorMessage(error, "Could not create the invitation."));
+    emitDataChanged();
+    const mapped = await mapInvitationRows([data as InvitationRow]);
+    return mapped[0];
   },
   async revoke(id: string): Promise<void> {
-    if (!apiConfig.useMock) {
-      await request(`/invitations/${id}`, { method: "DELETE" });
-      return;
-    }
-    await delay(300);
-    invitationStore = invitationStore.map((invitation) =>
-      invitation.id === id ? { ...invitation, status: "revoked" } : invitation,
-    );
-    persist();
+    const { error } = await supabase
+      .from("invitations")
+      .update({ status: "revoked" })
+      .eq("id", id);
+    if (error) throw new Error(errorMessage(error, "Could not revoke the invitation."));
+    emitDataChanged();
   },
 };
 
+interface ReportRow {
+  id: string;
+  target_type: Report["targetType"];
+  target_name: string;
+  target_url: string;
+  reason: string;
+  details: string;
+  reporter: string;
+  created_at: string;
+  status: Report["status"];
+}
+
+function mapReportRow(row: ReportRow): Report {
+  return {
+    id: row.id,
+    targetType: row.target_type,
+    targetName: row.target_name,
+    targetUrl: row.target_url,
+    reason: row.reason,
+    details: row.details,
+    reporter: row.reporter,
+    createdAt: row.created_at,
+    status: row.status,
+  };
+}
+
 export const reportsApi = {
   async list(): Promise<Report[]> {
-    if (!apiConfig.useMock) return request<Report[]>("/reports");
-    await delay(260);
-    return clone(reportStore);
+    const { data, error } = await supabase
+      .from("reports")
+      .select("id, target_type, target_name, target_url, reason, details, reporter, created_at, status")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(errorMessage(error, "Could not load reports."));
+    return ((data ?? []) as ReportRow[]).map(mapReportRow);
   },
   async create(input: {
     targetType: Report["targetType"];
@@ -888,57 +909,47 @@ export const reportsApi = {
     details: string;
     reporter?: string;
   }): Promise<Report> {
-    if (!apiConfig.useMock) {
-      return request<Report>("/reports", {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
-    }
-    await delay(500);
-    const report: Report = {
-      id: `rep-${Date.now()}`,
-      targetType: input.targetType,
-      targetName: input.targetName,
-      targetUrl: input.targetUrl,
-      reason: input.reason,
-      details: input.details,
-      reporter: input.reporter?.trim() || "Anonymous visitor",
-      createdAt: new Date().toISOString(),
-      status: "open",
-    };
-    reportStore = [report, ...reportStore];
-    persist();
-    return clone(report);
+    const { data, error } = await supabase.rpc("submit_report", {
+      p_target_type: input.targetType,
+      p_target_name: input.targetName,
+      p_target_url: input.targetUrl,
+      p_reason: input.reason,
+      p_details: input.details,
+      p_reporter: input.reporter ?? null,
+    });
+    if (error || !data) throw new Error(errorMessage(error, "Could not submit the report."));
+    emitDataChanged();
+    return mapReportRow(data as ReportRow);
   },
   async setStatus(id: string, status: Report["status"]): Promise<void> {
-    if (!apiConfig.useMock) {
-      await request(`/reports/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status }),
-      });
-      return;
-    }
-    await delay(320);
-    reportStore = reportStore.map((report) =>
-      report.id === id ? { ...report, status } : report,
-    );
-    persist();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const { error } = await supabase
+      .from("reports")
+      .update({
+        status,
+        resolved_by: status === "open" ? null : (user?.id ?? null),
+        resolved_at: status === "open" ? null : new Date().toISOString(),
+      })
+      .eq("id", id);
+    if (error) throw new Error(errorMessage(error, "Could not update the report."));
+    emitDataChanged();
   },
 };
 
 export const adminApi = {
   async stats(): Promise<AdminStats> {
-    if (!apiConfig.useMock) return request<AdminStats>("/admin/stats");
-    await delay(300);
+    const { data, error } = await supabase.rpc("admin_stats");
+    if (error) throw new Error(errorMessage(error, "Could not load admin statistics."));
+    const payload = (data ?? {}) as Record<string, number | undefined>;
     return {
-      totalStudents: studentStore.length,
-      publishedPortfolios: studentStore.filter((student) => student.published).length,
-      totalProjects: projectStore.length,
-      openReports: reportStore.filter((report) => report.status === "open").length,
-      activeInvitations: invitationStore.filter((invitation) => invitation.status === "active")
-        .length,
-      featuredProjects: projectStore.filter((project) => project.featured).length,
-      monthlyViews: 12480,
+      totalStudents: Number(payload.totalStudents ?? 0),
+      publishedPortfolios: Number(payload.publishedPortfolios ?? 0),
+      totalProjects: Number(payload.totalProjects ?? 0),
+      openReports: Number(payload.openReports ?? 0),
+      activeInvitations: Number(payload.activeInvitations ?? 0),
+      featuredProjects: Number(payload.featuredProjects ?? 0),
     };
   },
 };
@@ -950,24 +961,19 @@ export const platformApi = {
     projects: number;
     generation: string;
   }> {
-    if (!apiConfig.useMock) {
-      return request<{
-        totalStudents: number;
-        areas: number;
-        projects: number;
-        generation: string;
-      }>("/platform/overview");
-    }
-    await delay(120);
+    const { data, error } = await supabase.rpc("platform_overview");
+    if (error) throw new Error(errorMessage(error, "Could not load the platform overview."));
+    const payload = (data ?? {}) as {
+      totalStudents?: number;
+      areas?: number;
+      projects?: number;
+      generation?: string;
+    };
     return {
-      totalStudents: studentStore.length,
-      areas: new Set(
-        studentStore.flatMap((student) =>
-          student.areasOfInterest.map((area) => area.toLowerCase()),
-        ),
-      ).size,
-      projects: projectStore.filter((project) => project.status === "published").length,
-      generation: "8th Generation",
+      totalStudents: Number(payload.totalStudents ?? 0),
+      areas: Number(payload.areas ?? 0),
+      projects: Number(payload.projects ?? 0),
+      generation: payload.generation ?? "8th Generation",
     };
   },
 };

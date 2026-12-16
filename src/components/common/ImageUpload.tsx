@@ -1,12 +1,15 @@
 import { useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { cn } from "../../utils/format";
-import { IMAGE_ACCEPT, imageFileToDataUrl } from "../../utils/image";
+import { IMAGE_ACCEPT } from "../../utils/image";
+import { uploadToStorage, type StorageBucket } from "../../lib/storage";
 
 interface ImageUploadProps {
   id?: string;
   value: string;
   onChange: (value: string) => void;
+  /** Supabase Storage bucket. Defaults to the public avatars bucket. */
+  bucket?: StorageBucket;
   label?: string;
   hint?: string;
   shape?: "square" | "circle";
@@ -31,6 +34,7 @@ export function ImageUpload({
   id,
   value,
   onChange,
+  bucket = "avatars",
   label = "Image",
   hint,
   shape = "square",
@@ -51,8 +55,8 @@ export function ImageUpload({
     setError("");
     setBusy(true);
     try {
-      const dataUrl = await imageFileToDataUrl(file);
-      onChange(dataUrl);
+      const uploaded = await uploadToStorage(bucket, file);
+      onChange(uploaded.url);
     } catch (uploadError) {
       const message =
         uploadError instanceof Error ? uploadError.message : "That image could not be uploaded.";
@@ -118,7 +122,7 @@ export function ImageUpload({
             )}
           </div>
           <p className="text-[0.6875rem] leading-relaxed text-ink-faint">
-            {hint ?? "PNG, JPG or WEBP. Resized and stored in this browser."}
+            {hint ?? "PNG, JPG or WEBP. Uploaded to your Supabase Storage."}
           </p>
           {error && (
             <p className="text-[0.6875rem] font-medium text-signal" role="alert">
@@ -145,6 +149,8 @@ interface MultiImageUploadProps {
   values: string[];
   onChange: (values: string[]) => void;
   max?: number;
+  /** Supabase Storage bucket. Defaults to the public project-images bucket. */
+  bucket?: StorageBucket;
   label?: string;
   hint?: string;
   className?: string;
@@ -160,6 +166,7 @@ export function MultiImageUpload({
   values,
   onChange,
   max = 7,
+  bucket = "project-images",
   label = "Gallery",
   hint,
   className,
@@ -178,7 +185,8 @@ export function MultiImageUpload({
     try {
       for (const file of Array.from(files)) {
         if (values.length + added.length >= max) break;
-        added.push(await imageFileToDataUrl(file, { maxSize: 1400, quality: 0.8 }));
+        const uploaded = await uploadToStorage(bucket, file, { maxSize: 1400, quality: 0.8 });
+        added.push(uploaded.url);
       }
       if (added.length) onChange([...values, ...added].slice(0, max));
       if (values.length + added.length >= max && files.length > added.length) {

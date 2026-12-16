@@ -1,21 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, CircleCheck, Eye, EyeOff, KeyRound, ShieldCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AuthShell } from "../../components/auth/AuthShell";
 import { Button } from "../../components/common/Button";
 import { Field, Input } from "../../components/common/Field";
 import { useAuth } from "../../context/AuthContext";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
-
-const studentDemo = {
-  email: "alya.putri@student.smkn9bekasi.sch.id",
-  password: "demo1234",
-};
-
-const adminDemo = {
-  email: "admin@smkn9bekasi.sch.id",
-  password: "demo1234",
-};
 
 export function LoginPage() {
   useDocumentTitle("Login");
@@ -148,50 +138,6 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-
-      <div className="mt-5 border border-line bg-paper p-4">
-        <div className="flex items-center gap-2">
-          <KeyRound size={13} className="text-electric" />
-          <p className="font-mono text-[0.5625rem] uppercase tracking-[0.14em] text-ink-faint">
-            Demo accounts
-          </p>
-        </div>
-        <p className="mt-2 text-[0.6875rem] leading-relaxed text-ink-soft">
-          Authentication is mocked in this frontend prototype. Fill the form with a demo
-          account:
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setEmail(studentDemo.email);
-              setPassword(studentDemo.password);
-              setError("");
-            }}
-          >
-            Use student demo
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setEmail(adminDemo.email);
-              setPassword(adminDemo.password);
-              setError("");
-            }}
-          >
-            Use admin demo
-          </Button>
-        </div>
-        <div className="mt-3 grid gap-1 font-mono text-[0.5625rem] text-ink-faint">
-          <span>student · {studentDemo.email}</span>
-          <span>admin · {adminDemo.email}</span>
-          <span>password · demo1234</span>
-        </div>
-      </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-soft">
         <span className="inline-flex items-center gap-1.5">

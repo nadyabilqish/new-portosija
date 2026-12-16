@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -8,7 +8,6 @@ import { Reveal } from "../../components/common/Reveal";
 import { TagInput } from "../../components/common/TagInput";
 import { StudentCard } from "../../components/student/StudentCard";
 import { AREA_OF_INTEREST_SUGGESTIONS } from "../../config/taxonomy";
-import { students as directorySeed } from "../../data/mockData";
 import { useApiData } from "../../hooks/useApiData";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
@@ -16,14 +15,18 @@ import { studentsApi } from "../../services/api";
 import type { StudentFilters } from "../../types";
 import { unique } from "../../utils/format";
 
-const allSkills = unique(directorySeed.flatMap((student) => student.skills)).sort();
-const allAreas = unique([
-  ...AREA_OF_INTEREST_SUGGESTIONS,
-  ...directorySeed.flatMap((student) => student.areasOfInterest),
-]).sort();
-
 export function StudentsPage() {
   useDocumentTitle("Discover students");
+
+  const { data: filterOptions } = useApiData(
+    () => studentsApi.filterOptions(),
+    "student-filter-options",
+  );
+  const allSkills = useMemo(() => filterOptions?.skills ?? [], [filterOptions]);
+  const allAreas = useMemo(
+    () => unique([...AREA_OF_INTEREST_SUGGESTIONS, ...(filterOptions?.areas ?? [])]).sort(),
+    [filterOptions],
+  );
 
   const [params, setParams] = useSearchParams();
   const shouldFocus = useRef(params.get("focus") === "search");

@@ -1,6 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
-import { getProjectCreators } from "../../data/mockData";
 import type { Project } from "../../types";
 import { cn } from "../../utils/format";
 import { Avatar } from "../common/Avatar";
@@ -23,7 +22,7 @@ export function ProjectCard({
   aspect,
   index,
 }: ProjectCardProps) {
-  const creators = getProjectCreators(project);
+  const creators = project.creators ?? [];
   const creatorLabel =
     creators.length === 0
       ? project.teamName ?? "Student work"

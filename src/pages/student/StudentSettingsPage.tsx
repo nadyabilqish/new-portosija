@@ -62,12 +62,29 @@ export function StudentSettingsPage() {
       setAccountError("Enter a valid email address.");
       return;
     }
+    const nextEmail = email.trim().toLowerCase();
+    const emailChanged = nextEmail !== (student.email ?? "").toLowerCase();
     setSavingAccount(true);
     try {
-      await studentsApi.update(student.username, { name: name.trim(), email: email.trim() });
-      updateUser({ name: name.trim(), email: email.trim() });
+      await studentsApi.update(student.username, { name: name.trim(), email: nextEmail });
+      let emailNote = "";
+      if (emailChanged) {
+        try {
+          const result = await authApi.changeEmail(nextEmail);
+          emailNote = ` ${result.message}`;
+        } catch (emailError) {
+          emailNote = ` Sign-in email was not changed: ${
+            emailError instanceof Error ? emailError.message : "please try again."
+          }`;
+        }
+      }
+      updateUser({ name: name.trim() });
       reload();
-      toast({ title: "Account updated", message: "Your name and email have been saved.", tone: "success" });
+      toast({
+        title: "Account updated",
+        message: `Your name and contact email have been saved.${emailNote}`,
+        tone: emailNote.toLowerCase().includes("not changed") ? "info" : "success",
+      });
     } catch (error) {
       toast({
         title: "Could not save account",
@@ -192,7 +209,7 @@ export function StudentSettingsPage() {
             </form>
           </Panel>
 
-          <Panel title="Password" description="Use at least 8 characters. Demo current password: demo1234.">
+          <Panel title="Password" description="Use at least 8 characters. Your current password is verified before the change.">
             <form onSubmit={savePassword} className="space-y-4">
               <Field label="Current password" htmlFor="settings-current-password" required>
                 <Input

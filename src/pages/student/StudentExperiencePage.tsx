@@ -23,6 +23,8 @@ import { useStudentProfile } from "../../hooks/useStudentProfile";
 import { studentsApi } from "../../services/api";
 import type { ExperienceAttachment, ExperienceAttachmentType, ExperienceEntry } from "../../types";
 import { isDataUrl, safeExternalUrl } from "../../utils/format";
+import { uploadToStorage } from "../../lib/storage";
+import { ATTACHMENT_ACCEPT } from "../../utils/image";
 
 interface AttachmentForm {
   id: string;
@@ -133,18 +135,9 @@ export function StudentExperiencePage() {
     }));
   };
 
-  const uploadAttachment = (id: string, file: File) => {
-    if (file.size > 1_500_000) {
-      toast({
-        title: "File is too large",
-        message: "Choose a file under 1.5 MB so it can be stored in this browser.",
-        tone: "error",
-      });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
+  const uploadAttachment = async (id: string, file: File) => {
+    try {
+      const uploaded = await uploadToStorage("experience-attachments", file);
       setForm((current) => ({
         ...current,
         attachments: current.attachments.map((attachment) => {
@@ -157,15 +150,20 @@ export function StudentExperiencePage() {
           return attachment.id === id
             ? {
                 ...attachment,
-                url: reader.result as string,
+                url: uploaded.url,
                 label: attachment.label.trim() || file.name,
                 type: inferredType,
               }
             : attachment;
         }),
       }));
-    };
-    reader.readAsDataURL(file);
+    } catch (uploadError) {
+      toast({
+        title: "Upload failed",
+        message: uploadError instanceof Error ? uploadError.message : "Please try again.",
+        tone: "error",
+      });
+    }
   };
 
   const saveEntry = (event: FormEvent) => {
@@ -506,14 +504,14 @@ export function StudentExperiencePage() {
                     </div>
                     <label className="mt-2 flex cursor-pointer items-center gap-2 border border-line bg-paper px-3 py-2 text-[0.6875rem] font-medium text-ink-soft transition hover:border-electric hover:text-electric">
                       <FileText size={13} />
-                      Upload image, certificate, or document
+                      Upload image or PDF
                       <input
                         type="file"
-                        accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt"
+                        accept={ATTACHMENT_ACCEPT}
                         className="sr-only"
                         onChange={(event) => {
                           const file = event.target.files?.[0];
-                          if (file) uploadAttachment(attachment.id, file);
+                          if (file) void uploadAttachment(attachment.id, file);
                           event.target.value = "";
                         }}
                       />
