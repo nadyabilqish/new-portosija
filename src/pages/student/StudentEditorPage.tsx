@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
-  ChevronDown,
-  ChevronUp,
-  GripVertical,
   Eye,
   EyeOff,
-  Lock,
   Monitor,
   Palette,
   RotateCcw,
@@ -32,17 +28,17 @@ const templates: Array<{ value: PortfolioTemplate; label: string; description: s
   {
     value: "editorial",
     label: "Editorial",
-    description: "Serif display, long-form rhythm, warm paper.",
+    description: "An italic profile heading with a softer feel.",
   },
   {
     value: "minimal",
     label: "Minimal",
-    description: "Tight sans-serif, quiet rules, lots of air.",
+    description: "A clean profile heading with simple typography.",
   },
   {
     value: "bold",
     label: "Bold",
-    description: "Heavy type, strong accents, high contrast.",
+    description: "A heavier profile heading with more emphasis.",
   },
 ];
 
@@ -82,7 +78,6 @@ export function StudentEditorPage() {
   const [baseline, setBaseline] = useState("");
   const [saving, setSaving] = useState(false);
   const [zoom, setZoom] = useState(0.82);
-  const [dragging, setDragging] = useState<number | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -117,23 +112,6 @@ export function StudentEditorPage() {
     );
   };
 
-  const reorder = (from: number, to: number) => {
-    setTheme((current) => {
-      if (!current || from === to) return current;
-      const sections = [...current.sections];
-      const [moved] = sections.splice(from, 1);
-      if (!moved || moved.type === "hero") return current;
-      const clamped = Math.max(1, Math.min(sections.length, to));
-      sections.splice(clamped, 0, moved);
-      const heroIndex = sections.findIndex((section) => section.type === "hero");
-      if (heroIndex > 0) {
-        const [hero] = sections.splice(heroIndex, 1);
-        sections.unshift(hero);
-      }
-      return { ...current, sections };
-    });
-  };
-
   const save = async () => {
     setSaving(true);
     try {
@@ -165,7 +143,7 @@ export function StudentEditorPage() {
       <DashboardHeader
         eyebrow="Portfolio"
         title="Design the room your work lives in."
-        description="Choose a template, set the palette and typography, then arrange the sections. Changes are previewed live before you save."
+        description="Choose a template, colors, and type. Preview the About, Skills & Tools, and Projects tabs before saving."
         actions={
           <>
             <MiniStatus tone={dirty ? "amber" : "green"}>
@@ -309,9 +287,9 @@ export function StudentEditorPage() {
             </div>
           </Panel>
 
-          <Panel title="Words" description="Your headline and introduction, set by you.">
+          <Panel title="Words" description="Optional extra text inside the About tab.">
             <div className="space-y-4">
-              <Field label="Hero heading" htmlFor="editor-heading" hint="Keep it short">
+              <Field label="About headline" htmlFor="editor-heading" hint="Keep it short">
                 <Textarea
                   id="editor-heading"
                   value={theme.heading}
@@ -331,85 +309,36 @@ export function StudentEditorPage() {
           </Panel>
 
           <Panel
-            title="Sections"
-            description="Drag to reorder. Hide anything you are not ready to show."
+            title="Portfolio tabs"
+            description="About opens first, followed by Skills & Tools and Projects. This order is fixed."
           >
+            <p className="mb-3 text-xs leading-relaxed text-ink-soft">
+              You can hide the bio or contact links inside About, or hide either of the other tabs.
+              Experience and achievements stay in your dashboard.
+            </p>
             <ul className="space-y-1.5">
-              {theme.sections.map((section, index) => {
-                const isHero = section.type === "hero";
+              {([
+                ["about", "Bio in About"],
+                ["contact", "Contact links in About"],
+                ["skills", "Skills & Tools"],
+                ["projects", "Projects"],
+              ] as const).map(([type, label]) => {
+                const section = theme.sections.find((item) => item.type === type);
+                if (!section) return null;
                 return (
-                  <li
-                    key={section.id}
-                    draggable={!isHero}
-                    onDragStart={() => setDragging(index)}
-                    onDragEnd={() => setDragging(null)}
-                    onDragOver={(event) => {
-                      if (dragging !== null && dragging !== index) event.preventDefault();
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (dragging !== null) reorder(dragging, index);
-                      setDragging(null);
-                    }}
-                    className={cn(
-                      "flex items-center gap-2 border bg-canvas px-2 py-1.5 transition",
-                      dragging === index ? "border-electric opacity-60" : "border-line",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "text-ink-faint",
-                        isHero ? "opacity-30" : "cursor-grab active:cursor-grabbing",
-                      )}
-                      aria-hidden="true"
-                    >
-                      {isHero ? <Lock size={12} /> : <GripVertical size={14} />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[0.6875rem] font-semibold text-ink">
-                        {section.label}
-                      </p>
-                      <p className="font-mono text-[0.5rem] uppercase tracking-[0.1em] text-ink-faint">
-                        {section.type}
-                      </p>
-                    </div>
-                    {!isHero && (
-                      <div className="flex items-center">
-                        <button
-                          type="button"
-                          onClick={() => reorder(index, index - 1)}
-                          disabled={index <= 1}
-                          className="grid size-6 place-items-center text-ink-faint transition hover:text-electric disabled:opacity-25"
-                          aria-label={`Move ${section.label} up`}
-                        >
-                          <ChevronUp size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => reorder(index, index + 1)}
-                          disabled={index === theme.sections.length - 1}
-                          className="grid size-6 place-items-center text-ink-faint transition hover:text-electric disabled:opacity-25"
-                          aria-label={`Move ${section.label} down`}
-                        >
-                          <ChevronDown size={13} />
-                        </button>
-                      </div>
-                    )}
+                  <li key={section.id} className="flex items-center justify-between gap-2 border border-line bg-canvas px-2 py-1.5">
+                    <span className="text-xs font-semibold text-ink">{label}</span>
                     <button
                       type="button"
                       onClick={() => updateSection(section.id, { visible: !section.visible })}
-                      disabled={isHero}
+                      aria-label={section.visible ? `Hide ${label}` : `Show ${label}`}
+                      title={section.visible ? "Visible" : "Hidden"}
                       className={cn(
                         "grid size-7 place-items-center border transition",
                         section.visible
                           ? "border-line text-ink-soft hover:border-ink hover:text-ink"
                           : "border-dashed border-line text-ink-faint hover:text-signal",
-                        isHero && "invisible",
                       )}
-                      aria-label={
-                        section.visible ? `Hide ${section.label}` : `Show ${section.label}`
-                      }
-                      title={section.visible ? "Visible" : "Hidden"}
                     >
                       {section.visible ? <Eye size={13} /> : <EyeOff size={13} />}
                     </button>
@@ -417,10 +346,6 @@ export function StudentEditorPage() {
                 );
               })}
             </ul>
-            <p className="mt-4 text-[0.625rem] leading-relaxed text-ink-faint">
-              The hero section is required. Section order and visibility apply only to your
-              portfolio, not the school site.
-            </p>
           </Panel>
         </div>
 
