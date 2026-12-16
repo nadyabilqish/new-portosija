@@ -1,6 +1,5 @@
 import { Heart } from "lucide-react";
 import { useState, type CSSProperties } from "react";
-import { useAuth } from "../../context/AuthContext";
 import { likesApi } from "../../services/api";
 import type { LikeTargetType } from "../../types";
 import { cn } from "../../utils/format";
@@ -27,28 +26,19 @@ export function LikeButton({
   label = "Like",
   showLabel = true,
 }: LikeButtonProps) {
-  const { user } = useAuth();
   const { toast } = useToast();
   const [state, setState] = useState({ count, liked });
   const [busy, setBusy] = useState(false);
 
   const toggle = async () => {
-    if (!user) {
-      toast({
-        title: "Sign in to like",
-        message: "Likes are tied to your account, one per portfolio or project.",
-        tone: "info",
-      });
-      return;
-    }
     setBusy(true);
     try {
-      const result = await likesApi.toggle(itemType, itemId, user.id);
+      const result = await likesApi.toggle(itemType, itemId, "");
       setState({ count: result.total, liked: result.liked });
       toast({
         title: result.liked ? "Like added" : "Like removed",
         message: result.liked
-          ? "Your support is counted on the leaderboard."
+          ? "Thanks. One like per visitor counts on the leaderboard."
           : "This item is no longer in your likes.",
         tone: result.liked ? "success" : "info",
       });

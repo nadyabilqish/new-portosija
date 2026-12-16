@@ -8,6 +8,7 @@ import { PortfolioView } from "../../components/portfolio/PortfolioView";
 import { useAuth } from "../../context/AuthContext";
 import { useApiData } from "../../hooks/useApiData";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { getVisitorId } from "../../lib/visitor";
 import { likesApi, projectsApi, studentsApi } from "../../services/api";
 import type { LikeSummary, Project, Student } from "../../types";
 
@@ -93,6 +94,7 @@ export function StudentPortfolioPage() {
       portfolioId: student.id,
       projectIds: projects.map((project) => project.id),
       userId: user?.id,
+      visitorId: getVisitorId(),
     });
     return { student, projects, likes };
   }, `portfolio-${username}-${user?.id ?? "guest"}`);
