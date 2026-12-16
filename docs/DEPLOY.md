@@ -74,14 +74,9 @@ Node: 20+ (disarankan 22/24)
 3. Add Environment Variables: `VITE_SUPABASE_URL`,
    `VITE_SUPABASE_PUBLISHABLE_KEY` (untuk Production, Preview, Development).
 4. Deploy.
-5. Tambahkan SPA rewrite. Buat `vercel.json` bila route langsung (`/u/...`,
-   `/projects/...`) memberi 404:
-
-```json
-{
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
-}
-```
+5. SPA rewrite sudah disertakan lewat `vercel.json` di root repo (`/(.*)` ->
+   `/index.html`). Ini yang membuat `/u/:username`, `/projects/:slug`,
+   `/dashboard/*`, `/login` tidak 404 saat dibuka langsung atau di-reload.
 
 6. Salin domain produksi ke `Authentication > URL Configuration`
    (Site URL + Redirect URLs `https://domain-produksi/**`).
