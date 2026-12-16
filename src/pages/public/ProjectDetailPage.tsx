@@ -12,7 +12,6 @@ import { ProjectCover } from "../../components/project/ProjectCover";
 import { ProjectVisual } from "../../components/project/ProjectVisual";
 import { visualStyleLabel } from "../../config/taxonomy";
 import { useAuth } from "../../context/AuthContext";
-import { getProjectCreators } from "../../data/mockData";
 import { useApiData } from "../../hooks/useApiData";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { likesApi, projectsApi } from "../../services/api";
@@ -21,7 +20,7 @@ import type { Project } from "../../types";
 function DetailBody({ project }: { project: Project }) {
   useDocumentTitle(project.title);
   const { user } = useAuth();
-  const creators = getProjectCreators(project);
+  const creators = project.creators ?? [];
   const { data: allProjects } = useApiData(() => projectsApi.list(), "detail-related");
   const { data: likeSummary } = useApiData(
     () => likesApi.summary({ projectIds: [project.id], userId: user?.id }),

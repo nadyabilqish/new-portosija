@@ -1,16 +1,17 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CircleCheck, Eye, EyeOff, KeyRound } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { AuthShell } from "../../components/auth/AuthShell";
 import { Button } from "../../components/common/Button";
 import { Field, Input } from "../../components/common/Field";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { supabase } from "../../lib/supabase";
 import { authApi } from "../../services/api";
 
 export function ResetPasswordPage() {
   useDocumentTitle("Reset password");
-  const [params] = useSearchParams();
-  const [token, setToken] = useState(params.get("token") ?? "");
+  const [ready, setReady] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -18,13 +19,35 @@ export function ResetPasswordPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    const linkLooksLikeRecovery =
+      window.location.hash.includes("type=recovery") ||
+      window.location.search.includes("type=recovery");
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (!active) return;
+      if (event === "PASSWORD_RECOVERY") {
+        setReady(true);
+        setChecking(false);
+      }
+    });
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (data.session && linkLooksLikeRecovery) setReady(true);
+      setChecking(false);
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    if (token.trim().length < 6) {
-      setError("Enter the reset token from your email.");
-      return;
-    }
     if (password.length < 8) {
       setError("Your new password must be at least 8 characters long.");
       return;
@@ -35,7 +58,7 @@ export function ResetPasswordPage() {
     }
     setLoading(true);
     try {
-      const result = await authApi.resetPassword(token, password);
+      const result = await authApi.resetPassword(password);
       setMessage(result.message);
     } catch (resetError) {
       setError(resetError instanceof Error ? resetError.message : "Reset failed.");
@@ -54,7 +77,7 @@ export function ResetPasswordPage() {
           <span className="serif-accent text-electric">password.</span>
         </>
       }
-      description="Use the reset token from your email, then choose a password you have not used before."
+      description="Open the reset link from your email, then choose a password you have not used before."
       asideStatement={
         <>
           A clean slate,
@@ -78,25 +101,23 @@ export function ResetPasswordPage() {
             Continue to login <ArrowRight size={13} />
           </Link>
         </div>
+      ) : checking ? (
+        <p className="text-sm text-ink-soft">Checking your reset link…</p>
+      ) : !ready ? (
+        <div className="border border-signal/25 bg-signal/[0.03] p-5">
+          <p className="text-sm font-semibold text-ink">This reset link is invalid or expired.</p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+            Request a new password reset email and use the newest link.
+          </p>
+          <Link
+            to="/forgot-password"
+            className="mt-5 inline-flex h-10 items-center gap-2 bg-ink px-4 text-xs font-semibold text-canvas transition hover:bg-electric"
+          >
+            Request a new link <ArrowRight size={13} />
+          </Link>
+        </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <Field
-            label="Reset token"
-            htmlFor="reset-token"
-            hint="From your email link"
-            required
-          >
-            <Input
-              id="reset-token"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              placeholder="Paste your reset token"
-              className="font-mono text-xs"
-              autoComplete="off"
-              invalid={Boolean(error)}
-            />
-          </Field>
-
           <Field label="New password" htmlFor="reset-password" required>
             <div className="relative">
               <Input
@@ -149,11 +170,6 @@ export function ResetPasswordPage() {
           </Button>
         </form>
       )}
-
-      <p className="mt-4 text-[0.6875rem] leading-relaxed text-ink-faint">
-        Demo mode: any token of 6 or more characters is accepted, and no real password is
-        changed.
-      </p>
 
       <div className="mt-6 flex items-center justify-between gap-3 text-xs text-ink-soft">
         <span>Need a new link?</span>

@@ -8,8 +8,6 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { authApi } from "../../services/api";
 import { cn } from "../../utils/format";
 
-const demoCode = "SIJA-2026-DEMO1";
-
 function passwordScore(password: string): number {
   let score = 0;
   if (password.length >= 8) score += 1;
@@ -112,20 +110,7 @@ export function RegisterPage() {
           />
         </Field>
 
-        <Field
-          label="Invitation code"
-          htmlFor="register-code"
-          required
-          hint={
-            <button
-              type="button"
-              onClick={() => setInviteCode(demoCode)}
-              className="font-medium text-electric-dark transition hover:text-ink"
-            >
-              Use demo code
-            </button>
-          }
-        >
+        <Field label="Invitation code" htmlFor="register-code" required>
           <div className="relative">
             <Input
               id="register-code"
@@ -215,8 +200,8 @@ export function RegisterPage() {
       </form>
 
       <p className="mt-4 text-[0.6875rem] leading-relaxed text-ink-faint">
-        Demo invitation code: <span className="font-mono text-ink">SIJA-2026-DEMO1</span>. In
-        production, codes are single-use and issued by a platform administrator.
+        Invitation codes are single-use and issued by a platform administrator. Ask your teacher
+        or the admin if you need one.
       </p>
 
       <div className="mt-6 flex items-center justify-between gap-3 text-xs text-ink-soft">

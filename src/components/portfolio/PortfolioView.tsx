@@ -37,7 +37,7 @@ function webLink(value: string, base = "https://") {
   const noScheme = !/^[a-z][a-z0-9+.-]*:/i.test(clean);
   const looksLikeHost = /^[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(clean);
   const candidate = noScheme
-    ? (looksLikeHost ? "https://" : base) + clean.replace(/^[@~\/]+/, "")
+    ? (looksLikeHost ? "https://" : base) + clean.replace(/^[@~/]+/, "")
     : clean;
   try {
     const url = new URL(candidate);

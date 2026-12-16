@@ -132,6 +132,14 @@ export interface Student {
   theme: PortfolioTheme;
 }
 
+export interface ProjectCreator {
+  id: string;
+  username: string;
+  name: string;
+  avatar: string;
+  areasOfInterest: string[];
+}
+
 export interface Project {
   id: string;
   slug: string;
@@ -141,6 +149,8 @@ export interface Project {
   description: string;
   tech: string[];
   creatorIds: string[];
+  /** Public creator summaries resolved by the API layer. */
+  creators?: ProjectCreator[];
   teamName?: string;
   year: string;
   role: string;
@@ -202,7 +212,6 @@ export interface AdminStats {
   openReports: number;
   activeInvitations: number;
   featuredProjects: number;
-  monthlyViews: number;
 }
 
 export interface StudentFilters {

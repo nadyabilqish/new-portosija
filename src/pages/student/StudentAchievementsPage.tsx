@@ -350,10 +350,11 @@ export function StudentAchievementsPage() {
               Upload a certificate or screenshot, and add a link to a public result if you have one.
             </p>
             <ImageUpload
+              bucket="achievement-proofs"
               label="Proof image"
               value={form.image}
               onChange={(value) => set("image", value)}
-              hint="A certificate, screenshot, or photo of the award."
+              hint="A certificate, screenshot, or photo of the award. Stored privately."
             />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Link label" htmlFor="ach-proof-label" hint="Optional">

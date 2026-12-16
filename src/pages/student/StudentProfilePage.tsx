@@ -287,7 +287,8 @@ export function StudentProfilePage() {
               </Field>
               <div className="sm:col-span-2">
                 <ImageUpload
-                  label="Profile photo"
+                  bucket="avatars"
+              label="Profile photo"
                   value={form.avatar}
                   onChange={(value) => set("avatar", value)}
                   size="lg"

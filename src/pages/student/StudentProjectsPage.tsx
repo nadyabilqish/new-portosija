@@ -503,7 +503,8 @@ export function StudentProjectsPage() {
                 Cover image
               </p>
               <ImageUpload
-                label="Cover image"
+                bucket="project-images"
+              label="Cover image"
                 value={form.images[0] ?? ""}
                 onChange={(value) =>
                   set(
@@ -520,7 +521,8 @@ export function StudentProjectsPage() {
                 Gallery
               </p>
               <MultiImageUpload
-                label="Gallery"
+                bucket="project-images"
+              label="Gallery"
                 values={form.images.slice(1)}
                 onChange={(gallery) => {
                   const cover = form.images[0];

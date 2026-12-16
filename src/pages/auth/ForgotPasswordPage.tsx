@@ -52,7 +52,7 @@ export function ForgotPasswordPage() {
           to <span className="text-electric">work.</span>
         </>
       }
-      asideNote="Password reset is handled by the authentication service. In this prototype, the flow is simulated without sending an email."
+      asideNote="We email a secure reset link if an account exists for that address."
     >
       {message ? (
         <div className="border border-emerald-700/20 bg-emerald-50 p-5">
@@ -65,12 +65,6 @@ export function ForgotPasswordPage() {
               className="inline-flex h-10 items-center gap-2 bg-ink px-4 text-xs font-semibold text-canvas transition hover:bg-electric"
             >
               Back to login <ArrowRight size={13} />
-            </Link>
-            <Link
-              to="/reset-password"
-              className="inline-flex h-10 items-center border border-emerald-900/20 px-4 text-xs font-semibold text-emerald-950 transition hover:bg-white"
-            >
-              Open demo reset page
             </Link>
           </div>
         </div>

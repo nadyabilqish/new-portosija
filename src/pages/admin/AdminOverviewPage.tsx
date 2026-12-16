@@ -211,12 +211,6 @@ export function AdminOverviewPage() {
               ))}
             </ul>
           )}
-          <div className="border-t border-line px-5 py-3">
-            <p className="text-[0.625rem] text-ink-faint">
-              {stats.monthlyViews.toLocaleString("en-GB")} portfolio views this month (mock
-              analytics).
-            </p>
-          </div>
         </Panel>
 
         <Panel
@@ -315,8 +309,7 @@ export function AdminOverviewPage() {
 
       <div className="flex flex-col gap-3 border border-dashed border-line bg-paper px-5 py-4 text-[0.6875rem] leading-relaxed text-ink-faint sm:flex-row sm:items-center sm:justify-between">
         <p>
-          Prototype environment. Administration actions persist in browser storage through the
-          mock API and map to the documented endpoints in <code>docs/API.md</code>.
+          Live data from Supabase. Counters and lists refresh when you reload.
         </p>
         <Button
           variant="ghost"
